@@ -1,5 +1,6 @@
 // EN 806-3 Annex B, log-log line endpoints read from Figure 2
 // in the Northumbria paper linked in README. Coordinates are LU and L/s.
+import log from "@stdlib/math-base-special-ln";
 import pow from "@stdlib/math-base-special-pow";
 import { positive } from "./hydraulics.js";
 
@@ -8,7 +9,7 @@ export const enJoin = [300, 1.7] as const;
 export const enEnd = [5000, 9] as const;
 
 function interpolate(total: number, start: number, low: number, end: number, high: number) {
-  const fraction = Math.log10(total / start) / Math.log10(end / start);
+  const fraction = log(total / start) / log(end / start);
   return low * pow(high / low, fraction);
 }
 

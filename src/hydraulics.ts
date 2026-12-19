@@ -1,5 +1,6 @@
 // SI head loss for full pipes. Friction factors use the Darcy convention.
 // See README for the transition model and published benchmarks.
+import log from "@stdlib/math-base-special-ln";
 import pow from "@stdlib/math-base-special-pow";
 
 export function finite(x: number) {
@@ -19,7 +20,7 @@ export function frictionFactor(re: number, relativeRoughness: number) {
   const turbulentRe = Math.max(re, 4000);
   let inverse = 6;
   for (let i = 0; i < 24; i++) {
-    inverse = -2 * Math.log10(relativeRoughness / 3.7 + 2.51 * inverse / turbulentRe);
+    inverse = -2 / Math.LN10 * log(relativeRoughness / 3.7 + 2.51 * inverse / turbulentRe);
   }
   const turbulent = 1 / (inverse * inverse);
   return re >= 4000 ? turbulent : 0.032 + (turbulent - 0.032) * (re - 2000) / 2000;

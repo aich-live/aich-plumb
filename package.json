@@ -22,6 +22,7 @@
     "pretest": "tsc -p tsconfig.lint.json"
   },
   "dependencies": {
+    "@stdlib/math-base-special-ln": "0.2.5",
     "@stdlib/math-base-special-pow": "0.2.1"
   },
   "devDependencies": {
