@@ -20,6 +20,16 @@ export interface Source extends Circuit {
   densityKgM3: number;
 }
 
+export interface SupplyRow extends ReturnType<typeof demand>, ReturnType<typeof headLoss> {
+  path: string[];
+  diameterMm: number;
+  pressureKPa: number;
+  speedOK: boolean;
+  lossOK: boolean;
+  pressureOK: boolean;
+  pass: boolean;
+}
+
 export function checkSupply(root: Supply, source: Source) {
   const scale = gravity * positive(source.densityKgM3) / 1000;
   const outlets = new Map<Supply, Outlet[]>();
@@ -35,7 +45,8 @@ export function checkSupply(root: Supply, source: Source) {
     marginKPa: number;
     pass: boolean;
   }> = [];
-  function visit(pipe: Supply, inlet: number, parent: string[]) {
+  const rows: SupplyRow[] = [];
+  function visit(pipe: Supply, inlet: number, parent: string[]): void {
     const path = [...parent, pipe.id];
     const load = demand(source, outlets.get(pipe)!);
     const loss = headLoss(load.flowLs, pipe);
@@ -49,12 +60,11 @@ export function checkSupply(root: Supply, source: Source) {
       return pass;
     }).every(Boolean);
     const pass = speedOK && lossOK && pressureOK;
-    const row = { path, ...load, ...loss, diameterMm: pipe.diameterMm, pressureKPa, speedOK, lossOK, pass };
-    rows.push(row);
+    rows.push({
+      path, ...load, ...loss, diameterMm: pipe.diameterMm, pressureKPa, speedOK, lossOK, pressureOK, pass,
+    });
     for (const child of pipe.children) visit(child, pressureKPa, path);
-    return row;
   }
-  const rows: ReturnType<typeof visit>[] = [];
   visit(root, positive(source.pressureKPa, true), []);
   const governing = taps.reduce((a, b) => a.marginKPa <= b.marginKPa ? a : b);
   return { rows, taps, governing, pass: rows.every(row => row.pass) };
