@@ -41,12 +41,14 @@ function unitsFor({ model, side }: Circuit, outlet: Outlet) {
     throw new RangeError("Invalid outlet");
   }
   if (model === "en") return loadingUnits[outlet];
-  if (model === "ipc" && outlet === "dishwasher" && side === "cold") {
-    throw new RangeError("IPC automatic dishwasher requires hot water");
+  if (outlet === "dishwasher" && side === "cold") {
+    throw new RangeError("Automatic dishwasher has a hot water connection only");
   }
   if (model === "ipc") return ipc[outlet][side === "combined" ? 1 : 0];
   if (model !== "upc" && model !== "upcIpc") throw new RangeError("Unknown model");
-  return upc[outlet] * (outlet === "tank" || side === "combined" ? 1 : 0.75);
+  // Table 610.3 note 3: three-quarters per side only for fixtures with both connections.
+  const single = outlet === "tank" || outlet === "dishwasher";
+  return upc[outlet] * (single || side === "combined" ? 1 : 0.75);
 }
 
 function upcFlow(units: number, table: readonly (readonly [number, number])[]) {

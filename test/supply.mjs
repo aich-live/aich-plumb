@@ -149,3 +149,11 @@ test("UPC uses only supplied chart samples, rounding up without extrapolation", 
   assert.throws(() => demand(circuit, ["washer", "washer"]), /Outside UPC/);
   assert.throws(() => demand({ ...circuit, upcTable: [[4, 5], [3, 6]] }, ["washer"]), /Invalid UPC/);
 });
+
+test("UPC dishwasher counts in full on the hot side only", () => {
+  for (const model of ["upc", "upcIpc"]) {
+    const hot = { model, side: "hot", upcTable: [[1, 2], [6, 11]] };
+    assert.equal(demand(hot, ["dishwasher"]).units, 1.5);
+    assert.throws(() => demand({ ...hot, side: "cold" }, ["dishwasher"]), /hot water/);
+  }
+});
