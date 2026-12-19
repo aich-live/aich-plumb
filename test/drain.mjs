@@ -22,6 +22,28 @@ test("Table 2 and single-appliance minimum", () => {
   assert.equal(check(branch).pass, true);
 });
 
+for (const [system, shower, gullies] of [
+  ["I", 0.6, [0.8, 1.5, 2]],
+  ["II", 0.4, [0.9, 0.9, 1.2]],
+  ["III", 0.4, [undefined, undefined, undefined]],
+  ["IV", 0.4, [0.6, 1, 1.3]],
+]) {
+  for (const [index, gully] of ["floorGully50", "floorGully70", "floorGully100"].entries()) {
+    const units = gullies[index];
+    test(`System ${system} ${gully} alone`, () => {
+      const load = () => waste(system, frequency.intermittent, [gully]);
+      if (units === undefined) assert.throws(load, /Unsupported System III appliance/);
+      else assert.equal(load().totalDu, units);
+    });
+
+    test(`System ${system} ${gully} and shower on one branch`, () => {
+      const run = () => check({ ...branch, fixtures: [gully, "shower"] }, system);
+      if (units === undefined) assert.throws(run, /Unsupported System III appliance/);
+      else assert.equal(run().governing.totalDu, units + shower);
+    });
+  }
+}
+
 test("length, gradient and branch ventilation limits", () => {
   assert.equal(check({ ...branch, lengthM: 4.01 }).pass, false);
   assert.equal(check(branch, "II").pass, false);

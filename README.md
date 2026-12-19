@@ -114,6 +114,11 @@ diameters declare vented branches or secondary ventilation. Stack vents must cov
 from `bends90`. Include all changes in `directionChangeDeg`.
 
 EN 12056-2:2000 clauses 6.2–6.5, Tables 2–12 supply the data in `src/tables.ts`.
+Appliance keys are `basin`, `bidet`, `shower`, `pluggedShower`, `bath`, `sink`, `dishwasher`,
+`washer6kg`, `washer12kg`, `wc6`, `wc7_5`, `wc9`, `floorGully50`, `floorGully70` and `floorGully100`.
+The floor gully suffix gives the outlet DN. Systems I, II and IV have discharge units for all
+three sizes. In System III, `waste` and `checkDrain` throw a `RangeError` for any floor gully.
+
 Table 3 permits K of 0.5, 0.7, 1 or 1.2. Qww = K √ΣDU.
 Capacity checks use the larger of Qww and the largest appliance discharge.
 No pumped or continuous inputs are included. Valve airflow uses Qww as Qtot.

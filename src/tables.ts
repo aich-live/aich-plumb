@@ -16,6 +16,10 @@ export const du = {
   wc6: [2, 1.8, 1.7, 2],
   wc7_5: [2, 1.8, 1.8, 2],
   wc9: [2.5, 2, 2, 2.5],
+  // EN 12056-2:2000, clause 6.2.2, Table 2. System III has no gully values.
+  floorGully50: [0.8, 0.9, undefined, 0.6],
+  floorGully70: [1.5, 0.9, undefined, 1],
+  floorGully100: [2, 1.2, undefined, 1.3],
 } as const;
 export type Appliance = keyof typeof du;
 
