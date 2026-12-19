@@ -19,7 +19,7 @@ test("shared trunk, static lift and governing fixture", () => {
   assert.equal(pass, false);
   assert.equal(rows[0].units, 4);
   assert.deepEqual(governing.path, ["riser", "high"]);
-  assert.equal(taps[1].pass, true);
+  assert.equal(taps[1].pressurePass, true);
   assert.ok(Math.abs(taps[0].pressureKPa - (250 - (17 + rows[0].lossM + rows[1].lossM) * 9.80665)) < 1e-9);
 });
 
@@ -34,8 +34,8 @@ test("reject shared pipes, empty terminals, cycles and invalid physical inputs",
 
 test("hot and combined fixture weights, tank Hunter curve", () => {
   assert.equal(demand({ model: "ipc", side: "hot" }, ["basin"]).units, 0.5);
-  assert.equal(demand({ model: "upc", side: "hot" }, ["bath"]).units, 3);
-  const load = demand({ model: "upc", side: "combined" }, ["bath", "basin"]);
+  assert.equal(demand({ model: "upcIpc", side: "hot" }, ["bath"]).units, 3);
+  const load = demand({ model: "upcIpc", side: "combined" }, ["bath", "basin"]);
   assert.equal(load.flowLs, 9.4 * 0.0630901964);
   assert.throws(() => demand({ ...source, side: "hot" }, ["tank"]));
 });
@@ -58,7 +58,7 @@ test("length increases loss and increasing bore preserves supply passes", () => 
 });
 
 test("adding fixtures never reduces demand", () => {
-  for (const model of ["en", "ipc", "upc"]) {
+  for (const model of ["en", "ipc", "upcIpc"]) {
     const fixtures = [];
     let previous = 0;
     for (let i = 0; i < 20; i++) {
@@ -78,10 +78,74 @@ test("adding fixtures never reduces demand", () => {
   }
 });
 
-test("EN 806-3 graph join and highest outlet", () => {
+test("EN 806-3 library-computed interpolation and highest outlet", () => {
   const small = demand(source, Array(50).fill("basin"));
   const large = demand(source, ["bath", ...Array(46).fill("basin")]);
   assert.ok(large.flowLs > small.flowLs);
   assert.ok(Math.abs(large.flowLs - 0.93) < 0.04);
   assert.equal(demand(source, Array(300).fill("basin")).flowLs, 1.7);
+});
+
+for (const [change, unit] of [
+  [{ lengthM: 0 }, /lengthM.*m/],
+  [{ diameterMm: 0.02 }, /mm/],
+  [{ resistance: { ...darcy, viscosityM2s: 1.004e-9 } }, /m²\/s/],
+  [{ resistance: { ...darcy, viscosityM2s: 0.001 } }, /m²\/s/],
+]) {
+  test("reject " + JSON.stringify(change), () => {
+    assert.throws(() => checkSupply({ ...pipe, ...change }, source), unit);
+  });
+}
+
+test("water density and viscosity bounds inclusive", () => {
+  for (const densityKgM3 of [0.998, 1001]) {
+    assert.throws(() => checkSupply(pipe, { ...source, densityKgM3 }), /kg\/m³/);
+  }
+  for (const densityKgM3 of [950, 1000]) {
+    for (const viscosityM2s of [2e-7, 2e-6]) {
+      checkSupply({ ...pipe, resistance: { ...darcy, viscosityM2s } }, { ...source, densityKgM3 });
+    }
+  }
+});
+
+test("pressure floor includes untapped high points and inlet", () => {
+  const down = { ...pipe, id: "down", riseM: -15 };
+  const up = { ...pipe, riseM: 9, fixtures: [], children: [down] };
+  const low = { ...source, pressureKPa: 70 };
+  const report = checkSupply(up, low);
+  assert.equal(report.pass, false);
+  assert.equal(report.rows[0].pressureOK, false);
+  assert.equal(report.governing.pressurePass, true);
+  assert.equal(checkSupply(up, { ...low, minimumKPa: -30 }).pass, true);
+  assert.equal(checkSupply(down, { ...low, minimumKPa: 80 }).pass, false);
+});
+
+test("governing fixture reports pressure only", () => {
+  const result = checkSupply({ ...pipe, maxLossM: 0 }, source);
+  assert.equal(result.governing.pressurePass, true);
+  assert.equal("pass" in result.governing, false);
+  assert.equal(result.pass, false);
+});
+
+test("IPC private 8 lb washer and hot-only dishwasher", () => {
+  const ipc = { model: "ipc", side: "combined" };
+  assert.equal(demand(ipc, ["washer", "dishwasher"]).units, 2.8);
+  assert.equal(demand({ ...ipc, side: "hot" }, ["washer", "dishwasher"]).units, 2.4);
+  assert.throws(() => demand({ ...ipc, side: "cold" }, ["dishwasher"]));
+});
+
+test("UPC 610.3 fixture units with the IPC E103.3(3) flush-tank demand curve", () => {
+  const circuit = { model: "upcIpc", side: "combined" };
+  assert.equal(demand(circuit, ["washer"]).units, 4);
+  assert.equal(demand(circuit, ["dishwasher"]).units, 1.5);
+  assert.equal(demand(circuit, ["washer", "dishwasher"]).flowLs, 10.7 * 0.0630901964);
+  assert.throws(() => demand({ ...circuit, model: "upc" }, ["bath"]));
+});
+
+test("UPC uses only supplied chart samples, rounding up without extrapolation", () => {
+  // Synthetic samples distinguish the two curves.
+  const circuit = { model: "upc", side: "combined", upcTable: [[1, 2], [6, 11]] };
+  assert.equal(demand(circuit, ["washer", "dishwasher"]).flowLs, 11 * 0.0630901964);
+  assert.throws(() => demand(circuit, ["washer", "washer"]), /Outside UPC/);
+  assert.throws(() => demand({ ...circuit, upcTable: [[4, 5], [3, 6]] }, ["washer"]), /Invalid UPC/);
 });

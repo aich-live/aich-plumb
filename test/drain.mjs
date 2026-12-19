@@ -56,3 +56,48 @@ test("System III uses appliance limits", () => {
   assert.equal(check({ ...pipe, gradientPct: 10 }, "III").pass, false);
   assert.throws(() => check({ ...pipe, fixtures: ["bath", "sink"] }, "III"));
 });
+
+const single = { ...branch, dn: 40, gradientPct: 2 };
+test("System III vent diameter gates relaxed geometry", () => {
+  const run = { ...single, dropM: 2, ventDn: 1 };
+  assert.equal(check(run, "III").pass, false);
+  assert.equal(check({ ...run, ventDn: 25 }, "III").pass, true);
+  assert.equal(check({ ...run, ventDn: 25, bends90: 6 }, "III").pass, false);
+  assert.equal(check({ ...run, ventDn: 32, lengthM: 16 }, "III").pass, true);
+});
+
+for (const appliance of ["washer6kg", "washer12kg", "wc9"]) {
+  test("System III excludes " + appliance, () => {
+    const fixtures = [appliance];
+    assert.throws(() => check({ ...stack, children: [], fixtures }, "III"), /System III/);
+    assert.throws(() => check({ ...single, fixtures }, "III"), /System III/);
+  });
+}
+
+test("swept requires a boolean", () => {
+  assert.throws(() => check({ ...stack, swept: "false" }), /boolean/);
+});
+
+test("Table 3 frequency only", () => {
+  assert.throws(() => checkDrain(branch, "I", 0.6), /Table 3/);
+  for (const k of Object.values(frequency)) assert.ok(waste("I", k, ["bath"]).flowLs);
+});
+
+for (const [system, dn, fixture] of [["II", 100, "wc6"], ["III", 50, "bath"]]) {
+  test("unlisted branch size in " + system, () => {
+    const report = check({ ...single, dn, fixtures: [fixture] }, system);
+    assert.equal(report.governing.status, "outside table range");
+    assert.equal(report.pass, null);
+  });
+}
+
+test("diagnose OD instead of DN", () => {
+  assert.throws(() => check({ ...stack, dn: 110 }), /DN 100/);
+});
+
+test("a definite failure governs over an unlisted size", () => {
+  const bath = { ...branch, gradientPct: 2 };
+  const tree = { ...stack, children: [bath] };
+  assert.equal(check(tree, "III").pass, null);
+  assert.equal(check({ ...tree, stackVentDn: 50 }, "III").pass, false);
+});

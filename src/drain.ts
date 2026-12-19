@@ -1,9 +1,9 @@
 // Gravity drainage screening under EN 12056-2 clauses 6.2–6.5.
 // Direct branches represent the complete run from traps to a stack.
-import { positive, velocity } from "./hydraulics.js";
+import { lengthM, positive, velocity } from "./hydraulics.js";
 import { traverse, type Tree } from "./tree.js";
 import {
-  branches, limits, singleIII, stacks, du, systems, branchAir, stackAir,
+  frequency, branches, limits, singleIII, stacks, du, systems, branchAir, stackAir,
   type System, type Appliance, type Size,
 } from "./tables.js";
 
@@ -36,6 +36,10 @@ export type Drain = Branch | Stack;
 export function waste(system: System, k: number, fixtures: readonly Appliance[]) {
   const index = systems.indexOf(system);
   if (index < 0 || !fixtures.length) throw new RangeError("Missing system or fixtures");
+  if (!Object.values(frequency).includes(k)) throw new RangeError("Expected K from Table 3");
+  if (system === "III" && !fixtures.every(isSupportedIII)) {
+    throw new RangeError("Unsupported System III appliance");
+  }
   const units = fixtures.map(f => positive(du[f]?.[index]!));
   const totalDu = positive(units.reduce((a, b) => a + b));
   const qwwLs = positive(positive(k) * Math.sqrt(totalDu));
@@ -44,6 +48,7 @@ export function waste(system: System, k: number, fixtures: readonly Appliance[])
 }
 
 function stackOptions(pipe: Stack, system: System, toilets: number): Size[] {
+  if (typeof pipe.swept !== "boolean") throw new TypeError("Expected boolean swept");
   const minimum = toilets ? (system === "II" ? 80 : 100) : 0;
   const secondary = positive(pipe.secondaryDn, true) > 0;
   return stacks.filter(([dn]) => dn >= minimum).map(([dn, a, b, vent, c, d]) => {
@@ -53,7 +58,7 @@ function stackOptions(pipe: Stack, system: System, toilets: number): Size[] {
 }
 
 function checkGeometry(pipe: Branch) {
-  positive(pipe.lengthM);
+  lengthM(pipe.lengthM);
   positive(pipe.gradientPct);
   positive(pipe.dropM, true);
   positive(pipe.ventDn, true);
@@ -80,9 +85,13 @@ function branchOptions(pipe: Branch, system: Exclude<System, "III">, toilets: nu
   });
 }
 
+function isSupportedIII(f: Appliance): f is keyof typeof singleIII {
+  return Object.hasOwn(singleIII, f);
+}
+
 function systemIII(pipe: Branch) {
   const f = pipe.fixtures[0]!;
-  if (pipe.fixtures.length !== 1 || f === "washer6kg" || f === "washer12kg") {
+  if (pipe.fixtures.length !== 1 || !isSupportedIII(f)) {
     throw new RangeError("Unsupported System III branch group");
   }
   const [dn, length, high, bends, drop, ventLength, ventBends, ventDrop] = singleIII[f];
@@ -91,11 +100,15 @@ function systemIII(pipe: Branch) {
     && pipe.lengthM <= (vent ? ventLength : length)
     && pipe.bends90 <= (vent ? ventBends : bends)
     && pipe.dropM <= (vent ? ventDrop : drop);
-  return { selectedDn: geometry ? dn : null, capacityLs: null, requiredVentDn: null,
-    pass: geometry && pipe.dn === dn };
+  // Approved Document H, H1, single-appliance branch ventilation.
+  const requiredVentDn = vent ? (pipe.lengthM > 15 || pipe.bends90 > 5 ? 32 : 25) : 0;
+  const outside = pipe.dn > dn;
+  return { selectedDn: geometry ? dn : null, capacityLs: null, requiredVentDn, outside,
+    pass: geometry && pipe.ventDn >= requiredVentDn && pipe.dn >= dn };
 }
 
 function select(pipe: Drain, system: System, toilets: number, flow: number, minimum: number) {
+  if (pipe.dn === 110) throw new RangeError("110 mm may be OD. Check for DN 100");
   if (pipe.kind === "branch") checkGeometry(pipe);
   if (pipe.kind === "branch" && system === "III") return systemIII(pipe);
   const options = pipe.kind === "stack"
@@ -105,9 +118,11 @@ function select(pipe: Drain, system: System, toilets: number, flow: number, mini
   const actual = options.find(([dn]) => dn === pipe.dn);
   const vent = pipe.kind === "stack" ? pipe.secondaryDn : pipe.ventDn;
   const primaryOK = pipe.kind === "branch" || positive(pipe.stackVentDn, true) >= pipe.dn;
-  const pass = !!actual && actual[1] >= flow && pipe.dn >= minimum && vent >= actual[2] && primaryOK;
+  const outside = pipe.kind === "branch" && system === "II" && toilets > 0 && pipe.dn === 100;
+  const pass = (outside && options.length > 0) || (!!actual && actual[1] >= flow && pipe.dn >= minimum
+    && vent >= actual[2] && primaryOK);
   return { selectedDn: first?.[0] ?? null, capacityLs: actual?.[1] ?? null,
-    requiredVentDn: actual?.[2] ?? null, pass };
+    requiredVentDn: actual?.[2] ?? null, outside, pass };
 }
 
 function evaluate(pipe: Drain, fixtures: Appliance[], system: System, k: number, path: string[]) {
@@ -123,8 +138,9 @@ function evaluate(pipe: Drain, fixtures: Appliance[], system: System, k: number,
   const airFactor = pipe.kind === "stack" ? stackAir : branchAir[system];
   const minValveLs = positive(airFactor * load.qwwLs);
   const utilization = sizing.capacityLs ? load.flowLs / sizing.capacityLs : 0;
-  const pass = sizing.pass && speedRatio <= 1;
-  return { ...load, ...sizing, path, speedMs, minValveLs, lossM: null, pass,
+  const pass = sizing.pass && speedRatio <= 1 ? (sizing.outside ? null : true) : false;
+  const status = pass === null ? "outside table range" : pass ? "pass" : "fail";
+  return { ...load, ...sizing, path, speedMs, minValveLs, lossM: null, status, pass,
     dn: positive(pipe.dn), diameterMm: pipe.diameterMm, utilization, speedRatio };
 }
 
@@ -136,7 +152,7 @@ export function checkDrain(root: Drain, system: System, k: number) {
     return fixtures;
   });
   const governing = rows.reduce((a, b) => {
-    if (a.pass !== b.pass) return a.pass ? b : a;
+    if (a.pass !== b.pass) return a.pass === false || b.pass === true ? a : b;
     return Math.max(a.utilization, a.speedRatio) >= Math.max(b.utilization, b.speedRatio) ? a : b;
   });
   return { rows, governing, pass: governing.pass };

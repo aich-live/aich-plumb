@@ -39,8 +39,20 @@ export interface Pipe {
 
 export const gravity = 9.80665;
 
+export function range(x: number, low: number, high: number, label: string) {
+  if (!Number.isFinite(x) || x < low || x > high) {
+    throw new RangeError(`Expected ${label} between ${low} and ${high}`);
+  }
+  return x;
+}
+
+export function lengthM(value: number) {
+  if (!Number.isFinite(value) || value <= 0) throw new RangeError("Expected lengthM > 0 in m");
+  return value;
+}
+
 export function velocity(flowLs: number, diameterMm: number) {
-  const d = positive(diameterMm) / 1000;
+  const d = range(diameterMm, 1, 1000, "diameterMm in mm") / 1000;
   return positive(0.004 * positive(flowLs) / (Math.PI * d * d));
 }
 
@@ -48,11 +60,12 @@ export function headLoss(flowLs: number, pipe: Pipe) {
   const speedMs = velocity(flowLs, pipe.diameterMm);
   const dynamic = speedMs * speedMs / (2 * gravity);
   const d = pipe.diameterMm / 1000;
-  const length = positive(pipe.lengthM, true);
+  const length = lengthM(pipe.lengthM);
   const r = pipe.resistance;
   let majorM: number;
   if (r.method === "darcy") {
-    const re = speedMs * d / positive(r.viscosityM2s);
+    const re = speedMs * d / range(r.viscosityM2s, 2e-7, 2e-6, "water viscosity in m²/s");
+    range(r.roughnessMm, 0, pipe.diameterMm, "roughness in mm");
     majorM = frictionFactor(re, r.roughnessMm / pipe.diameterMm) * length / d * dynamic;
   } else if (r.method === "hazen") {
     majorM = 10.67 * length * pow(flowLs / 1000 / positive(r.c), 1.852) / pow(d, 4.87);

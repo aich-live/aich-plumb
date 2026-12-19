@@ -1,6 +1,6 @@
 // Each circuit has one demand model and one water density.
 // Minimum pressure margin determines the hydraulically remote fixture.
-import { finite, gravity, headLoss, positive, type Pipe } from "./hydraulics.js";
+import { finite, gravity, headLoss, positive, range, type Pipe } from "./hydraulics.js";
 import { demand, type Circuit, type Outlet } from "./loads.js";
 import { traverse, type Tree } from "./tree.js";
 
@@ -15,10 +15,11 @@ export interface Supply extends Pipe, Tree<Supply, Tap> {
   maxLossM: number;
 }
 
-export interface Source extends Circuit {
+export type Source = Circuit & {
   pressureKPa: number;
   densityKgM3: number;
-}
+  minimumKPa?: number;
+};
 
 export interface SupplyRow extends ReturnType<typeof demand>, ReturnType<typeof headLoss> {
   path: string[];
@@ -31,7 +32,9 @@ export interface SupplyRow extends ReturnType<typeof demand>, ReturnType<typeof 
 }
 
 export function checkSupply(root: Supply, source: Source) {
-  const scale = gravity * positive(source.densityKgM3) / 1000;
+  const density = range(source.densityKgM3, 950, 1000, "water density in kg/m³");
+  const scale = gravity * density / 1000;
+  const floor = source.minimumKPa === undefined ? 0 : finite(source.minimumKPa);
   const outlets = new Map<Supply, Outlet[]>();
   traverse<Supply, Outlet[]>(root, (pipe, children) => {
     const all = pipe.fixtures.map(t => t.outlet).concat(children.flat());
@@ -43,7 +46,7 @@ export function checkSupply(root: Supply, source: Source) {
     index: number;
     pressureKPa: number;
     marginKPa: number;
-    pass: boolean;
+    pressurePass: boolean;
   }> = [];
   const rows: SupplyRow[] = [];
   function visit(pipe: Supply, inlet: number, parent: string[]): void {
@@ -53,19 +56,20 @@ export function checkSupply(root: Supply, source: Source) {
     const pressureKPa = finite(inlet - scale * (finite(pipe.riseM) + loss.lossM));
     const speedOK = loss.speedMs <= positive(pipe.maxSpeedMs);
     const lossOK = loss.lossM <= positive(pipe.maxLossM, true);
-    const pressureOK = pipe.fixtures.map(({ minimumKPa }, index) => {
+    const tapsOK = pipe.fixtures.map(({ minimumKPa }, index) => {
       const marginKPa = finite(pressureKPa - positive(minimumKPa, true));
-      const pass = marginKPa >= 0;
-      taps.push({ path, index, pressureKPa, marginKPa, pass });
-      return pass;
+      const pressurePass = marginKPa >= 0;
+      taps.push({ path, index, pressureKPa, marginKPa, pressurePass });
+      return pressurePass;
     }).every(Boolean);
+    const pressureOK = inlet >= floor && pressureKPa >= floor && tapsOK;
     const pass = speedOK && lossOK && pressureOK;
     rows.push({
       path, ...load, ...loss, diameterMm: pipe.diameterMm, pressureKPa, speedOK, lossOK, pressureOK, pass,
     });
     for (const child of pipe.children) visit(child, pressureKPa, path);
   }
-  visit(root, positive(source.pressureKPa, true), []);
+  visit(root, finite(source.pressureKPa), []);
   const governing = taps.reduce((a, b) => a.marginKPa <= b.marginKPa ? a : b);
   return { rows, taps, governing, pass: rows.every(row => row.pass) };
 }

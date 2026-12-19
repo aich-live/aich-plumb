@@ -2,24 +2,26 @@
 // Inputs converted to mm, m, L/s and m²/s.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { frictionFactor, headLoss } from "../dist/index.js";
+import { frictionFactor, headLoss, materials, velocity } from "../dist/index.js";
 
 function close(value, reference, tolerance) {
   assert.ok(Math.abs(value - reference) <= tolerance, `${value} vs ${reference}`);
 }
 
 test("UT Austin Pipes B example 10.2, laminar oil", () => {
-  const result = headLoss(20, {
+  const speed = velocity(20, 150);
+  const factor = frictionFactor(speed * 0.15 / 0.0006, 0);
+  close(factor * 100 / 0.15 * speed ** 2 / (2 * 9.80665), 9.83, 0.03);
+  assert.throws(() => headLoss(20, {
     diameterMm: 150, lengthM: 100, minorK: 0,
     resistance: { method: "darcy", roughnessMm: 0, viscosityM2s: 0.0006 },
-  });
-  close(result.lossM, 9.83, 0.03);
+  }), /water viscosity/);
 });
 
 test("UT Austin Pipes B example 10.3, asphalted cast iron", () => {
   const result = headLoss(50, {
     diameterMm: 200, lengthM: 1000, minorK: 0,
-    resistance: { method: "darcy", roughnessMm: 0.12, viscosityM2s: 1.004e-6 },
+    resistance: { method: "darcy", roughnessMm: 0.12, viscosityM2s: 1e-6 },
   });
   close(result.lossM, 12.2, 0.35);
 });
@@ -41,7 +43,26 @@ test("Hazen-Williams SI and minor head are additive", () => {
   const result = headLoss(10, {
     diameterMm: 100, lengthM: 100, minorK: 2, resistance: { method: "hazen", c: 130 },
   });
-  close(result.majorM, 1.9, 0.04);
+  assert.equal(result.majorM, headLoss(10, {
+    diameterMm: 100, lengthM: 100, minorK: 0, resistance: { method: "hazen", c: 130 },
+  }).lossM);
   close(result.minorM, 0.1653, 0.001);
   assert.equal(result.lossM, result.majorM + result.minorM);
+});
+
+test("Shamsi 17.4, recomputed in SI with actual bore", () => {
+  const result = headLoss(300 * 0.0630901964, {
+    diameterMm: 0.3355 * 304.8, lengthM: 304.8, minorK: 0, resistance: { method: "hazen", c: 100 },
+  });
+  close(result.majorM / 0.3048, 90.4, 0.1);
+});
+
+test("pipe reference coefficients", () => {
+  assert.equal(materials.pex.c, 163);
+  assert.equal(materials.pex.roughnessMm, 0.0005);
+  assert.equal(materials.ppr.roughnessMm, 0.007);
+  assert.equal(materials.copper.c, 135);
+  assert.equal(materials.copper.roughnessMm, 0.0015);
+  assert.equal(materials.pvc.roughnessMm, 0.003);
+  for (const name of ["ppr", "pvc"]) assert.equal(materials[name].c, 150);
 });

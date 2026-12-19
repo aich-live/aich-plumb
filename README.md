@@ -33,29 +33,54 @@ Declare a separate tree per circuit. Each node represents one pipe ending at its
 and child connections. IDs must be unique. Every leaf needs a fixture. Demand uses all
 descendant fixtures once per pipe. For hot water set `side: "hot"` and supply the density
 and viscosity at design temperature. Use `combined` for the common supply, counting each
-mixed outlet once. Tanks take cold water only. Geometry and material properties are inputs.
+mixed outlet once. Tanks take cold water only. Model each high point as a pipe end.
+Lengths must be positive in m. The library accepts bores of 1–1000 mm, water density
+950–1000 kg/m³ and kinematic viscosity 2e-7–2e-6 m²/s. These are input checks.
 
 Pressure at each outlet equals inlet pressure less ρg times the signed rise and total head loss.
 The governing path minimizes residual pressure minus the fixture minimum. Rows check local
-velocity, head loss and local taps. The network passes when every row passes.
+velocity, head loss, local taps and gauge pressure at both ends. Source `minimumKPa`
+defaults to 0 and sets the pressure floor throughout the tree. Tap `minimumKPa` applies
+at that fixture. `governing.pressurePass` checks the fixture minimum alone.
+The network passes when every row passes.
 For sizing, evaluate each proposed bore with the same tree and limits.
 
 - EN 806-3:2006 Table 2 supplies LU. Tables 3.2 and 3.7 give copper and PVC-C internal
-  diameters. Typical smooth-pipe roughness follows [TiSoft][rough].
+  diameters. CPVC roughness follows [TiSoft][rough].
   [Annex B Figure B.1][curve] is approximated by log-log interpolation through the
   plotted endpoints in Figure 2. Use the 2 LU line for multiple 1 LU outlets. The
   lines meet near 300 LU at 1.7 L/s and end near 5000 LU at 9 L/s. Standard intermittent
   installations only.
-- [IPC Appendix E][ipc] E103.3(2) and [UPC Table 610.3][upc] give private fixture weights.
-  UPC separate mixed branches use note 3. Tank denotes a gravity cistern (UPC 1.6 gpf).
-  Both US models use the [IPC tank Hunter demand table][hunter] E103.3(3), rounding up
-  to the next sampled load through 50 WSFU. UPC weights with IPC demand are an explicit
-  hybrid estimate. Flush valves and continuous demands are excluded.
+  The 0.93 L/s reference at 50 LU with a 4 LU bath is library-computed.
+- `ipc` uses [2015 IPC E103.3(2)][ipc] private weights and the [E103.3(3) flush-tank
+  table][hunter]. The 8 lb washer contributes 1 WSFU per side and 1.4 combined.
+  The automatic dishwasher contributes 1.4 hot or combined and has no cold entry.
+- `upc` uses UPC 610.3 weights as published in the [2022 California Plumbing Code][upc]
+  (2021 UPC basis). The washer contributes 4 WSFU and the dishwasher 1.5.
+  Note 3 permits 75% per side for mixed fixtures. Supply `upcTable` as ascending
+  positive `[WSFU, US gpm]` pairs from the applicable [UPC flush-tank curve][chart].
+  Exact UPC samples are unverified and omitted. Flow must be nondecreasing.
+- `upcIpc` means **UPC 610.3 fixture units with the IPC E103.3(3) flush-tank demand curve**.
+  The [Phoenix worksheet][worksheet] lists both codes for weights and conversion.
+  Approval of this particular combination is unverified. IPC samples end at 50 WSFU.
+  All US modes round up to the next sample without extrapolation. Tanks use gravity
+  cisterns (UPC 1.6 gpf). Flush valves and continuous demands are excluded.
 - Darcy–Weisbach uses 64/Re through 2000 and the Colebrook–White equation from 4000,
   interpolating friction factor linearly between endpoints. Minor head is ΣK v²/(2g).
   Alternatively supply `{ method: "hazen", c: 130 }` with the applicable coefficient.
   Hazen–Williams uses 10.67 L (Q/C)^1.852 / D^4.87 in m and m³/s.
   Static and friction calculations omit endpoint velocity-head differences.
+
+### Pipe reference inputs
+
+Select coefficients for the installed product. The columns can refer to different products.
+
+| materials key | Hazen C (`c`) | Absolute roughness (`roughnessMm`) |
+| --- | --- | --- |
+| pex | [Uponor PEX-a 163][pex] | [Uponor PE-X 0.0005][pexk] |
+| ppr | [Aquatherm 150][pp] | [Aquatherm Blue Pipe 0.007][ppk] |
+| copper | [Aquatherm comparison 135][cu] | [KME 0.0015][cuk] |
+| pvc | [IPEX 150][pvc] | [Vinidex PVC-U and PVC-O 0.003][pvck] |
 
 ## Drainage
 
@@ -81,17 +106,23 @@ diameters declare vented branches or secondary ventilation. Stack vents must cov
 from `bends90`. Include all changes in `directionChangeDeg`.
 
 EN 12056-2:2000 clauses 6.2–6.5, Tables 2–12 supply the data in `src/tables.ts`.
-Qww = K √ΣDU. Capacity checks use the larger of Qww and the largest appliance discharge.
+Table 3 permits K of 0.5, 0.7, 1 or 1.2. Qww = K √ΣDU.
+Capacity checks use the larger of Qww and the largest appliance discharge.
 No pumped or continuous inputs are included. Valve airflow uses Qww as Qtot.
 `selectedDn` is the first eligible hydraulic size for the declared ventilation mode and
 geometry. A null selection means no supported size. Check vent dimensions at the actual DN.
-The governing row prioritizes failures then the larger of capacity and velocity utilization.
+Unlisted System II DN 100 WC branches and oversized System III branches return
+`status: "outside table range"` and `pass: null` when other checks pass.
+Failures govern over unknowns, then passes. Ties use the larger capacity or velocity ratio.
 Velocity is a full-area equivalent Q/A. Gravity head loss is null because the tables do
 not solve water depth or energy grade. These checks do not model partly filled flow.
 
 System III supports selected single-appliance runs from Tables 6 and 9 with 1.8% minimum,
-DN 40 basins and DN 100 swept WC connections. WC loads use the upper range. Washer runs
-and groups are excluded. These rows have no tabulated flow capacity or vent diameter.
+DN 40 basins and DN 100 swept WC connections. WC loads use the upper range. Washers and
+WC9 are excluded on branches and stacks. Groups are excluded on branches.
+Single-appliance vents follow [England Approved Document H, H1 §1.24][vent] in mm,
+25 minimum or 32 above 15 m or five bends. The EN Table 9 vent minimum is unverified.
+Use the vent diameter in mm for System III `ventDn`.
 System IV requires separate soil and waste trees. System II plain branches conservatively
 limit drops to 3 m through DN 70 and 1 m for mixed WC runs. Trap seals, fitting details,
 long vent adjustments, valve suitability and local amendments require separate checks.
@@ -99,16 +130,29 @@ long vent adjustments, valve suitability and local amendments require separate c
 ## Numerical references
 
 - [UT Austin, Pipes B][ut], examples 10.2 and 10.3, give 9.83 m laminar oil head
-  and 12.2 m turbulent water head. Tests allow 0.03 m and 0.35 m for rounding and
+  and 12.2 m turbulent water head (ν = 1e-6 m²/s). Tests allow 0.03 m and 0.35 m for rounding and
   chart reading.
 - [Shamsi, Fluid Mechanics][ysu], example 17.2, gives Moody f ≈ 0.028 at Re 400000
   and ε/D = 0.004. The chart tolerance is 0.001. Independent Colebrook residual checks
-  use 1e-10. See also examples 17.3–17.4 for the pipe loss methods.
+  use 1e-10. Example 17.4 prints 90.3 ft. Recomputing in SI with
+  300 US gpm, 1000 ft, 0.3355 ft bore and C = 100 gives 90.4 ft (tolerance 0.1 ft).
 
 [ut]: https://caee.webhost.utexas.edu/prof/kinnas/319LAB/slides_s23/pipes_b.pdf
 [ysu]: https://ushamsi.people.ysu.edu/PSU/1-Fluid.pdf
 [rough]: https://www.ti-soft.com/en/support/help/heatingdesign/project/parameters/hydronic-settings/pipe-roughness/absolute_pipe_roughness
-[ipc]: https://www.cityofwheeleror.gov/media/10056#page=4
+[ipc]: https://files.portsmouthnh.gov/files/planning/apps/HeritageAve_124/HeritageAve_124_BOA_062221.pdf#page=34
 [upc]: https://www.mcwd.dst.ca.us/files/3c54d4925/Table-610.3.pdf
 [hunter]: https://www.csu.org/hubfs/39606065/Document%20Library/CommercialWaterMeterSizing.pdf#page=5
 [curve]: https://researchportal.northumbria.ac.uk/ws/files/2986026/JT_JP_Oversizing_DCWS_CIBSE_ref_no_63.pdf#page=7
+
+[vent]: https://assets.publishing.service.gov.uk/media/5a80cf9ded915d74e33fc8ae/BR_PDF_AD_H_2015.pdf#page=12
+[chart]: https://iapmo.org/media/2jidam5p/2018-upc-errata-3rd-print.pdf
+[worksheet]: https://www.phoenix.gov/content/dam/phoenix/pddsite/documents/trt/external/dsd_trt_pdf_00529.pdf
+[pex]: https://www.uponor.com/getmedia/cc801bf5-7a90-426b-a4a9-5811dc4ca101/pex-piping-systems-design-and-installation-manual.pdf?sitename=USA#page=53
+[pexk]: https://brandportal.uponor.com/m/50821372924b4313/original/PI-PEX-tap-water-heating-UK-1142160.pdf#page=2
+[pp]: https://aquatherm.com/faq/
+[ppk]: https://www.aquatherm.de/fileadmin/user_upload/IN-aquatherm-tuberias-de-PPR-en-sector-naval.pdf#page=23
+[cu]: https://aquatherm.com/wp-content/uploads/2018/10/aquatherm_PSDMay09.pdf#page=2
+[cuk]: https://www.kme.com/fileadmin/SERVICE_AND_MEDIA/MEDIA/COPPER_PRODUCTS/COPPER_TUBES/SCT_General_Catalogue_EN.pdf#page=20
+[pvc]: https://ipexna.com/wp-content/uploads/2025/09/Manual-EN-IPEX-Pressure-Piping-Systems.pdf#page=51
+[pvck]: https://www.vinidex.com.au/app/uploads/pdf/VIN162-Supermain-PVC-O-Catalogue.pdf#page=6

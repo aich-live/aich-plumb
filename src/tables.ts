@@ -21,6 +21,7 @@ export type Appliance = keyof typeof du;
 
 // Tables 3 and 10, clause 6.5.3
 export const frequency = { intermittent: 0.5, frequent: 0.7, congested: 1, special: 1.2 };
+Object.freeze(frequency);
 export const branchAir = { I: 1, II: 2, III: 2, IV: 1 };
 export const stackAir = 8;
 
@@ -57,7 +58,7 @@ const wc = [100, Infinity, Infinity, Infinity, 1.5, Infinity, Infinity, 1.5] as 
 export const singleIII = {
   basin, bidet: basin, shower: bath, pluggedShower: bath, bath, sink: bath,
   dishwasher: [40, 3, 4.4, Infinity, 1.5, Infinity, Infinity, 3],
-  wc6: wc, wc7_5: wc, wc9: wc,
+  wc6: wc, wc7_5: wc,
 } as const;
 
 // Tables 11 and 12. DN, square/swept L/s, secondary vent DN, secondary square/swept L/s.
