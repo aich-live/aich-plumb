@@ -1,0 +1,58 @@
+// Clause 6 sizing boundaries for residential branches and stacks.
+// Distinguish calculated flow from the single-appliance floor.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { checkDrain, frequency, waste } from "../dist/index.js";
+
+const branch = {
+  id: "bath", kind: "branch", fixtures: ["bath"], children: [], lengthM: 4, bends90: 1,
+  directionChangeDeg: 90, dropM: 0, gradientPct: 1, dn: 50, diameterMm: 46, maxSpeedMs: 3, ventDn: 0,
+};
+const stack = {
+  id: "soil", kind: "stack", fixtures: [], children: [branch], swept: false,
+  dn: 100, stackVentDn: 100, secondaryDn: 0, diameterMm: 104, maxSpeedMs: 3,
+};
+const check = (pipe, system = "I") => checkDrain(pipe, system, frequency.intermittent);
+
+test("Table 2 and single-appliance minimum", () => {
+  const { qwwLs, flowLs } = waste("I", 0.5, ["bath"]);
+  assert.equal(qwwLs, 0.5 * Math.sqrt(0.8));
+  assert.equal(flowLs, 0.8);
+  assert.equal(check(branch).governing.selectedDn, 50);
+  assert.equal(check(branch).pass, true);
+});
+
+test("length, gradient and branch ventilation limits", () => {
+  assert.equal(check({ ...branch, lengthM: 4.01 }).pass, false);
+  assert.equal(check(branch, "II").pass, false);
+  const vented = { ...branch, gradientPct: 0.5, lengthM: 10, dn: 60, ventDn: 40 };
+  assert.equal(check(vented).pass, true);
+  assert.equal(check({ ...vented, ventDn: 30 }).pass, false);
+  assert.equal(check({ ...vented, lengthM: 11 }).pass, false);
+});
+
+test("WC restrictions and governing path", () => {
+  const wc = { ...branch, fixtures: ["wc6"], dn: 80, diameterMm: 76 };
+  const report = check({ ...stack, children: [wc] });
+  assert.equal(report.pass, false);
+  assert.deepEqual(report.governing.path, ["soil", "bath"]);
+  assert.equal(report.governing.selectedDn, 90);
+  assert.throws(() => check({ ...stack, fixtures: ["wc6"] }, "IV"));
+});
+
+test("stack table selection and ventilation", () => {
+  const loaded = { ...stack, fixtures: Array(36).fill("wc6") };
+  assert.equal(check(loaded).pass, false);
+  assert.equal(check(loaded).governing.selectedDn, 125);
+  assert.equal(check({ ...loaded, swept: true }).pass, true);
+  assert.equal(check({ ...loaded, secondaryDn: 50 }).pass, true);
+  assert.equal(check({ ...loaded, secondaryDn: 40 }).pass, false);
+  assert.equal(check({ ...stack, stackVentDn: 80 }).pass, false);
+});
+
+test("System III uses appliance limits", () => {
+  const pipe = { ...branch, gradientPct: 1.8, dn: 40, diameterMm: 38 };
+  assert.equal(check(pipe, "III").pass, true);
+  assert.equal(check({ ...pipe, gradientPct: 10 }, "III").pass, false);
+  assert.throws(() => check({ ...pipe, fixtures: ["bath", "sink"] }, "III"));
+});
