@@ -11,6 +11,8 @@ export interface Tap {
 
 export interface Supply extends Pipe, Tree<Supply, Tap> {
   riseM: number;
+  /** Signed outlet elevation in metres relative to the source. */
+  elevationM: number;
   maxSpeedMs: number;
   maxLossM: number;
 }
@@ -31,6 +33,14 @@ export interface SupplyRow extends ReturnType<typeof demand>, ReturnType<typeof 
   pass: boolean;
 }
 
+function checkElevation(pipe: Supply, inletM: number) {
+  const expected = inletM + pipe.riseM;
+  if (!Number.isFinite(pipe.riseM) || !Number.isFinite(pipe.elevationM)
+    || Math.abs(expected - pipe.elevationM) > 1e-9) {
+    throw new RangeError("Expected elevationM to equal inlet elevation plus riseM in m");
+  }
+}
+
 export function checkSupply(root: Supply, source: Source) {
   const density = range(source.densityKgM3, 950, 1000, "water density in kg/m³");
   const scale = gravity * density / 1000;
@@ -49,11 +59,12 @@ export function checkSupply(root: Supply, source: Source) {
     pressurePass: boolean;
   }> = [];
   const rows: SupplyRow[] = [];
-  function visit(pipe: Supply, inlet: number, parent: string[]): void {
+  function visit(pipe: Supply, inlet: number, parent: string[], inletM: number): void {
+    checkElevation(pipe, inletM);
     const path = [...parent, pipe.id];
     const load = demand(source, outlets.get(pipe)!);
     const loss = headLoss(load.flowLs, pipe);
-    const pressureKPa = finite(inlet - scale * (finite(pipe.riseM) + loss.lossM));
+    const pressureKPa = finite(inlet - scale * (pipe.riseM + loss.lossM));
     const speedOK = loss.speedMs <= positive(pipe.maxSpeedMs);
     const lossOK = loss.lossM <= positive(pipe.maxLossM, true);
     const tapsOK = pipe.fixtures.map(({ minimumKPa }, index) => {
@@ -67,9 +78,9 @@ export function checkSupply(root: Supply, source: Source) {
     rows.push({
       path, ...load, ...loss, diameterMm: pipe.diameterMm, pressureKPa, speedOK, lossOK, pressureOK, pass,
     });
-    for (const child of pipe.children) visit(child, pressureKPa, path);
+    for (const child of pipe.children) visit(child, pressureKPa, path, pipe.elevationM);
   }
-  visit(root, finite(source.pressureKPa), []);
+  visit(root, finite(source.pressureKPa), [], 0);
   const governing = taps.reduce((a, b) => a.marginKPa <= b.marginKPa ? a : b);
   return { rows, taps, governing, pass: rows.every(row => row.pass) };
 }

@@ -22,6 +22,8 @@ export interface Branch extends Base {
   directionChangeDeg: number;
   dropM: number;
   ventDn: number;
+  ventLengthM?: number;
+  ventBends90?: number;
 }
 
 export interface Stack extends Base {
@@ -89,6 +91,22 @@ function isSupportedIII(f: Appliance): f is keyof typeof singleIII {
   return Object.hasOwn(singleIII, f);
 }
 
+function ventSizing(pipe: Branch) {
+  const { ventLengthM, ventBends90 } = pipe;
+  if (ventLengthM !== undefined && (!Number.isFinite(ventLengthM) || ventLengthM <= 0)) {
+    throw new RangeError("Expected positive ventLengthM in m");
+  }
+  if (ventBends90 !== undefined && (!Number.isInteger(ventBends90) || ventBends90 < 0)) {
+    throw new RangeError("Expected ventBends90 as a nonnegative integer bend count");
+  }
+  const length = ventLengthM ?? pipe.lengthM;
+  const bends = ventBends90 ?? pipe.bends90;
+  const lengthSource = ventLengthM === undefined ? "drain branch" : "vent run";
+  const bendSource = ventBends90 === undefined ? "drain branch" : "vent run";
+  const basis = `Approved Document H §1.24, ${lengthSource} length and ${bendSource} bends`;
+  return { requiredVentDn: length > 15 || bends > 5 ? 32 : 25, basis };
+}
+
 function systemIII(pipe: Branch) {
   const f = pipe.fixtures[0]!;
   if (pipe.fixtures.length !== 1 || !isSupportedIII(f)) {
@@ -100,10 +118,9 @@ function systemIII(pipe: Branch) {
     && pipe.lengthM <= (vent ? ventLength : length)
     && pipe.bends90 <= (vent ? ventBends : bends)
     && pipe.dropM <= (vent ? ventDrop : drop);
-  // Approved Document H, H1, single-appliance branch ventilation.
-  const requiredVentDn = vent ? (pipe.lengthM > 15 || pipe.bends90 > 5 ? 32 : 25) : 0;
+  const { requiredVentDn, basis } = vent ? ventSizing(pipe) : { requiredVentDn: 0, basis: null };
   const outside = pipe.dn > dn;
-  return { selectedDn: geometry ? dn : null, capacityLs: null, requiredVentDn, outside,
+  return { selectedDn: geometry ? dn : null, capacityLs: null, requiredVentDn, basis, outside,
     pass: geometry && pipe.ventDn >= requiredVentDn && pipe.dn >= dn };
 }
 
@@ -122,7 +139,7 @@ function select(pipe: Drain, system: System, toilets: number, flow: number, mini
   const pass = (outside && options.length > 0) || (!!actual && actual[1] >= flow && pipe.dn >= minimum
     && vent >= actual[2] && primaryOK);
   return { selectedDn: first?.[0] ?? null, capacityLs: actual?.[1] ?? null,
-    requiredVentDn: actual?.[2] ?? null, outside, pass };
+    requiredVentDn: actual?.[2] ?? null, basis: null, outside, pass };
 }
 
 function evaluate(pipe: Drain, fixtures: Appliance[], system: System, k: number, path: string[]) {

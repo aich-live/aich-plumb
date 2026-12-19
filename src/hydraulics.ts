@@ -65,10 +65,14 @@ export function headLoss(flowLs: number, pipe: Pipe) {
   let majorM: number;
   if (r.method === "darcy") {
     const re = speedMs * d / range(r.viscosityM2s, 2e-7, 2e-6, "water viscosity in m²/s");
-    range(r.roughnessMm, 0, pipe.diameterMm, "roughness in mm");
+    range(r.roughnessMm, 0, 5, "roughnessMm in mm");
+    if (r.roughnessMm >= pipe.diameterMm / 20) {
+      throw new RangeError("Expected roughnessMm in mm below 5% of the bore");
+    }
     majorM = frictionFactor(re, r.roughnessMm / pipe.diameterMm) * length / d * dynamic;
   } else if (r.method === "hazen") {
-    majorM = 10.67 * length * pow(flowLs / 1000 / positive(r.c), 1.852) / pow(d, 4.87);
+    const c = range(r.c, 60, 170, "dimensionless Hazen C");
+    majorM = 10.67 * length * pow(flowLs / 1000 / c, 1.852) / pow(d, 4.87);
   } else {
     throw new RangeError("Unknown loss method");
   }

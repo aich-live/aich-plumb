@@ -7,13 +7,14 @@ import { checkSupply, demand, headLoss, waste } from "../dist/index.js";
 const darcy = { method: "darcy", viscosityM2s: 1e-6, roughnessMm: 0.0015 };
 const source = { model: "en", side: "cold", pressureKPa: 250, densityKgM3: 1000 };
 const pipe = {
-  id: "riser", diameterMm: 20, resistance: darcy, riseM: 1, lengthM: 5, minorK: 2,
+  id: "riser", diameterMm: 20, resistance: darcy, riseM: 1, elevationM: 1, lengthM: 5, minorK: 2,
   maxSpeedMs: 2, maxLossM: 4, children: [], fixtures: [{ outlet: "shower", minimumKPa: 100 }],
 };
 
 test("shared trunk, static lift and governing fixture", () => {
   const root = { ...pipe, fixtures: [], children: [
-    { ...pipe, id: "high", riseM: 16 }, { ...pipe, id: "low", riseM: -1 },
+    { ...pipe, id: "high", riseM: 16, elevationM: 17 },
+    { ...pipe, id: "low", riseM: -1, elevationM: 0 },
   ] };
   const { rows, taps, governing, pass } = checkSupply(root, source);
   assert.equal(pass, false);
@@ -109,15 +110,15 @@ test("water density and viscosity bounds inclusive", () => {
 });
 
 test("pressure floor includes untapped high points and inlet", () => {
-  const down = { ...pipe, id: "down", riseM: -15 };
-  const up = { ...pipe, riseM: 9, fixtures: [], children: [down] };
+  const down = { ...pipe, id: "down", riseM: -15, elevationM: -6 };
+  const up = { ...pipe, riseM: 9, elevationM: 9, fixtures: [], children: [down] };
   const low = { ...source, pressureKPa: 70 };
   const report = checkSupply(up, low);
   assert.equal(report.pass, false);
   assert.equal(report.rows[0].pressureOK, false);
   assert.equal(report.governing.pressurePass, true);
   assert.equal(checkSupply(up, { ...low, minimumKPa: -30 }).pass, true);
-  assert.equal(checkSupply(down, { ...low, minimumKPa: 80 }).pass, false);
+  assert.equal(checkSupply({ ...down, elevationM: -15 }, { ...low, minimumKPa: 80 }).pass, false);
 });
 
 test("governing fixture reports pressure only", () => {
@@ -156,4 +157,27 @@ test("UPC dishwasher counts in full on the hot side only", () => {
     assert.equal(demand(hot, ["dishwasher"]).units, 1.5);
     assert.throws(() => demand({ ...hot, side: "cold" }, ["dishwasher"]), /hot water/);
   }
+});
+
+test("Hazen C is dimensionless and bounded", () => {
+  const loss = c => headLoss(1, { ...pipe, resistance: { method: "hazen", c } });
+  for (const c of [59, 171, 15000, NaN]) assert.throws(() => loss(c), /dimensionless/);
+  for (const c of [60, 170]) assert.ok(loss(c).majorM > 0);
+});
+
+test("absolute roughness respects both the mm and bore limits", () => {
+  const loss = (roughnessMm, diameterMm) =>
+    headLoss(1, { ...pipe, diameterMm, resistance: { ...darcy, roughnessMm } });
+  for (const value of [7, 0.8, -1, Infinity]) assert.throws(() => loss(value, 16), /mm/);
+  assert.throws(() => loss(5.01, 200), /mm/);
+  assert.ok(loss(5, 200).majorM > 0);
+  assert.ok(loss(0, 16).majorM > 0);
+});
+
+test("rise agrees with signed outlet elevation relative to the source", () => {
+  for (const elevationM of [3, -2, undefined, NaN]) {
+    assert.throws(() => checkSupply({ ...pipe, riseM: -3, elevationM }, source), /elevationM.* m/);
+  }
+  const child = { ...pipe, id: "child", riseM: -1, elevationM: 1 };
+  assert.throws(() => checkSupply({ ...pipe, children: [child] }, source), /elevationM.* m/);
 });

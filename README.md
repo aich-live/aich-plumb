@@ -14,6 +14,7 @@ const report = checkSupply({
   diameterMm: 16,
   lengthM: 12,
   riseM: 3,
+  elevationM: 3,
   minorK: 4,
   resistance: {
     method: "darcy",
@@ -36,6 +37,12 @@ and viscosity at design temperature. Use `combined` for the common supply, count
 mixed outlet once. Tanks take cold water only. Model each high point as a pipe end.
 Lengths must be positive in m. The library accepts bores of 1–1000 mm, water density
 950–1000 kg/m³ and kinematic viscosity 2e-7–2e-6 m²/s. These are input checks.
+
+Each pipe requires its signed outlet `elevationM` relative to the source (0 m).
+It must equal the inlet elevation plus the segment's signed `riseM` within 1e-9 m.
+Use positive rises for uphill segments and negative rises for descents.
+Hazen C is dimensionless and ranges from 60 to 170 inclusive. Absolute roughness
+must be 0–5 mm inclusive and strictly below 5% of the bore.
 
 Pressure at each outlet equals inlet pressure less ρg times the signed rise and total head loss.
 The governing path minimizes residual pressure minus the fixture minimum. Rows check local
@@ -122,7 +129,10 @@ System III supports selected single-appliance runs from Tables 6 and 9 with 1.8%
 DN 40 basins and DN 100 swept WC connections. WC loads use the upper range. Washers and
 WC9 are excluded on branches and stacks. Groups are excluded on branches.
 Single-appliance vents follow [England Approved Document H, H1 §1.24][vent] in mm,
-25 minimum or 32 above 15 m or five bends. The EN Table 9 vent minimum is unverified.
+25 minimum or 32 for more than 15 m or more than five bends.
+Supply `ventLengthM` and `ventBends90` for the vent run. Each omitted measurement
+defaults to the drain branch. The row's `basis` identifies both sources.
+The EN Table 9 vent minimum is unverified.
 Use the vent diameter in mm for System III `ventDn`.
 System IV requires separate soil and waste trees. System II plain branches conservatively
 limit drops to 3 m through DN 70 and 1 m for mixed WC runs. Trap seals, fitting details,

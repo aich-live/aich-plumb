@@ -101,3 +101,17 @@ test("a definite failure governs over an unlisted size", () => {
   assert.equal(check(tree, "III").pass, null);
   assert.equal(check({ ...tree, stackVentDn: 50 }, "III").pass, false);
 });
+
+test("System III sizes the vent independently of drain geometry", () => {
+  const run = { ...single, ventDn: 25 };
+  const row = change => check({ ...run, ...change }, "III").governing;
+  assert.equal(row({ ventLengthM: 16 }).pass, false);
+  assert.equal(row({ ventBends90: 6 }).requiredVentDn, 32);
+  const short = row({ lengthM: 16, bends90: 6, ventLengthM: 15, ventBends90: 5 });
+  assert.equal(short.pass, true);
+  assert.match(short.basis, /vent run/);
+  assert.match(row({}).basis, /drain branch/);
+  assert.equal(row({ lengthM: 16, ventBends90: 0 }).requiredVentDn, 32);
+  assert.throws(() => row({ ventLengthM: NaN }), /ventLengthM.* m/);
+  assert.throws(() => row({ ventBends90: 1.5 }), /bend count/);
+});
