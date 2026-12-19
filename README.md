@@ -55,9 +55,10 @@ For sizing, evaluate each proposed bore with the same tree and limits.
 - `ipc` uses [2015 IPC E103.3(2)][ipc] private weights and the [E103.3(3) flush-tank
   table][hunter]. The 8 lb washer contributes 1 WSFU per side and 1.4 combined.
   The automatic dishwasher contributes 1.4 hot or combined and has no cold entry.
+  These weights are unverified against the official table.
 - `upc` uses UPC 610.3 weights as published in the [2022 California Plumbing Code][upc]
   (2021 UPC basis). The washer contributes 4 WSFU and the dishwasher 1.5.
-  Note 3 permits 75% per side for mixed fixtures. Supply `upcTable` as ascending
+  Note 3 permits 75% per side for fixtures with both connections; the dishwasher is hot-only. Supply `upcTable` as ascending
   positive `[WSFU, US gpm]` pairs from the applicable [UPC flush-tank curve][chart].
   Exact UPC samples are unverified and omitted. Flow must be nondecreasing.
 - `upcIpc` means **UPC 610.3 fixture units with the IPC E103.3(3) flush-tank demand curve**.
@@ -130,7 +131,7 @@ long vent adjustments, valve suitability and local amendments require separate c
 ## Numerical references
 
 - [UT Austin, Pipes B][ut], examples 10.2 and 10.3, give 9.83 m laminar oil head
-  and 12.2 m turbulent water head (ν = 1e-6 m²/s). Tests allow 0.03 m and 0.35 m for rounding and
+  (recomputed in the test; `headLoss` accepts water properties only) and 12.2 m turbulent water head (ν = 1e-6 m²/s). Tests allow 0.03 m and 0.35 m for rounding and
   chart reading.
 - [Shamsi, Fluid Mechanics][ysu], example 17.2, gives Moody f ≈ 0.028 at Re 400000
   and ε/D = 0.004. The chart tolerance is 0.001. Independent Colebrook residual checks
@@ -140,7 +141,7 @@ long vent adjustments, valve suitability and local amendments require separate c
 [ut]: https://caee.webhost.utexas.edu/prof/kinnas/319LAB/slides_s23/pipes_b.pdf
 [ysu]: https://ushamsi.people.ysu.edu/PSU/1-Fluid.pdf
 [rough]: https://www.ti-soft.com/en/support/help/heatingdesign/project/parameters/hydronic-settings/pipe-roughness/absolute_pipe_roughness
-[ipc]: https://files.portsmouthnh.gov/files/planning/apps/HeritageAve_124/HeritageAve_124_BOA_062221.pdf#page=34
+[ipc]: https://codes.iccsafe.org/content/IPC2015/appendix-e-sizing-of-the-water-piping-system
 [upc]: https://www.mcwd.dst.ca.us/files/3c54d4925/Table-610.3.pdf
 [hunter]: https://www.csu.org/hubfs/39606065/Document%20Library/CommercialWaterMeterSizing.pdf#page=5
 [curve]: https://researchportal.northumbria.ac.uk/ws/files/2986026/JT_JP_Oversizing_DCWS_CIBSE_ref_no_63.pdf#page=7
