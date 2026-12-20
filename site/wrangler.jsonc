@@ -1,0 +1,5 @@
+{
+  "name": "aich-live-plumb-site",
+  "assets": { "directory": "./.vitepress/dist" },
+  "routes": [{ "pattern": "plumb.aich.live", "custom_domain": true }]
+}

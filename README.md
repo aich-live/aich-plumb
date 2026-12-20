@@ -1,86 +1,116 @@
 # aich-plumb
 
-Residential supply and sanitary drainage calculations for Node.js 22+ (TypeScript, ESM).
-Run `npm ci` and `npm test` for numeric lint, compilation and tests.
-`npm run build` emits JavaScript and declarations in `dist`.
+Calculate residential water demand, pipe pressure losses and sanitary drain capacity.
 
-## Supply
+[![CI](https://github.com/aich-live/aich-plumb/actions/workflows/ci.yml/badge.svg)][ci]
+[![npm](https://img.shields.io/npm/v/aich-plumb)](https://www.npmjs.com/package/aich-plumb)
+[![License](https://img.shields.io/badge/license-MIT_OR_Apache--2.0-blue)](#license)
+## What it does
+- Estimate demand from EN 806-3:2006 Table 2 and Annex B or US fixture weights
+  (2015 IPC E103.3 and 2021 UPC Table 610.3).
+- Compute Darcy–Weisbach or Hazen–Williams losses and find the tap with least pressure margin.
+- Screen branches, stacks and vents against EN 12056-2:2000 §§6.2–6.5, Tables 2–12.
 
-```ts
-import { checkSupply, materials } from "aich-plumb";
+Use L/s, mm for bores, m for lengths and head, m/s for speed and kPa for gauge pressure.
+## Install
+Run `npm install aich-plumb`. Use ES modules on Node.js 22+ on Linux, macOS or Windows.
+## Quick start
+<!-- #region quick -->
+Find the speed in a 16 mm copper shower feed.
 
-const report = checkSupply({
-  id: "bathroom",
-  diameterMm: 16,
-  lengthM: 12,
-  riseM: 3,
-  elevationM: 3,
-  minorK: 4,
-  resistance: {
-    method: "darcy",
-    viscosityM2s: 1.004e-6,
-    roughnessMm: materials.copper.roughnessMm,
-  },
-  maxSpeedMs: 2,
-  maxLossM: 5,
-  fixtures: [{ outlet: "shower", minimumKPa: 100 }],
-  children: [],
-}, { model: "en", side: "cold", densityKgM3: 998, pressureKPa: 250 });
+```js
+import { demand, velocity } from "aich-plumb";
 
-console.log(report.governing.path, report.governing.pressureKPa, report.pass);
+const circuit = {
+  model: "en",
+  side: "cold",
+};
+const load = demand(circuit, ["shower"]);
+const boreMm = 16;
+const speed = velocity(load.flowLs, boreMm);
+console.log(load.flowLs, "L/s", speed.toFixed(2), "m/s");
 ```
 
-Declare a separate tree per circuit. Each node represents one pipe ending at its fixtures
-and child connections. IDs must be unique. Every leaf needs a fixture. Demand uses all
-descendant fixtures once per pipe. For hot water set `side: "hot"` and supply the density
-and viscosity at design temperature. Use `combined` for the common supply, counting each
-mixed outlet once. Tanks take cold water only. Model each high point as a pipe end.
-Lengths must be positive in m. The library accepts bores of 1–1000 mm, water density
-950–1000 kg/m³ and kinematic viscosity 2e-7–2e-6 m²/s. These are input checks.
+```text
+0.2 L/s 0.99 m/s
+```
+<!-- #endregion quick -->
+## API
+<!-- #region api -->
+Use finite numbers. Invalid ranges and unsupported loads throw `RangeError`.
+For both trees, give each node a unique nonblank `id`, a `fixtures` array and a `children` array.
+Each leaf needs at least one fixture.
+### Supply demand · demand
+    demand(circuit: Circuit, fixtures: readonly Outlet[])
 
-Each pipe requires its signed outlet `elevationM` relative to the source (0 m).
-It must equal the inlet elevation plus the segment's signed `riseM` within 1e-9 m.
-Use positive rises for uphill segments and negative rises for descents.
-Hazen C is dimensionless and ranges from 60 to 170 inclusive. Absolute roughness
-must be 0–5 mm inclusive and strictly below 5% of the bore.
+| Parameter | Unit | Meaning |
+| --- | --- | --- |
+| circuit | — | Model and side |
+| fixtures | — | Nonempty outlet list, one entry per fixture |
 
-Pressure at each outlet equals inlet pressure less ρg times the signed rise and total head loss.
-The governing path minimizes residual pressure minus the fixture minimum. Rows check local
-velocity, head loss, local taps and gauge pressure at both ends. Source `minimumKPa`
-defaults to 0 and sets the pressure floor throughout the tree. Tap `minimumKPa` applies
-at that fixture. `governing.pressurePass` checks the fixture minimum alone.
-The network passes when every row passes.
-For sizing, evaluate each proposed bore with the same tree and limits.
+Returns `{ units, flowLs }` in loading units (LU) or water supply fixture units (WSFU) and L/s.
+`Outlet` is a key of `loadingUnits` (EN LU). `Circuit` pairs `model` with `side`
+(cold, hot or combined). Invalid connections and out-of-table loads throw.
+`ipc` stores [per side, combined] weights and `upc` stores full weights.
+`hunter` covers 0–20 WSFU by ones and `hunterLarge` covers 20–50 by fives in US gpm.
+### EN design flow · enFlow
+    enFlow(total: number, largest: number): number
 
-- EN 806-3:2006 Table 2 supplies LU. Tables 3.2 and 3.7 give copper and PVC-C internal
-  diameters. CPVC roughness follows [TiSoft][rough].
-  [Annex B Figure B.1][curve] is approximated by log-log interpolation through the
-  plotted endpoints in Figure 2. Use the 2 LU line for multiple 1 LU outlets. The
-  lines meet near 300 LU at 1.7 L/s and end near 5000 LU at 9 L/s. Standard intermittent
-  installations only.
-  The 0.93 L/s reference at 50 LU with a 4 LU bath is library-computed.
-- `ipc` uses [2015 IPC E103.3(2)][ipc] private weights and the [E103.3(3) flush-tank
-  table][hunter]. The 8 lb washer contributes 1 WSFU per side and 1.4 combined.
-  The automatic dishwasher contributes 1.4 hot or combined and has no cold entry.
-  These weights are unverified against the official table.
-- `upc` uses UPC 610.3 weights as published in the [2022 California Plumbing Code][upc]
-  (2021 UPC basis). The washer contributes 4 WSFU and the dishwasher 1.5.
-  Note 3 permits 75% per side for fixtures with both connections; the dishwasher is hot-only. Supply `upcTable` as ascending
-  positive `[WSFU, US gpm]` pairs from the applicable [UPC flush-tank curve][chart].
-  Exact UPC samples are unverified and omitted. Flow must be nondecreasing.
-- `upcIpc` means **UPC 610.3 fixture units with the IPC E103.3(3) flush-tank demand curve**.
-  The [Phoenix worksheet][worksheet] lists both codes for weights and conversion.
-  Approval of this particular combination is unverified. IPC samples end at 50 WSFU.
-  All US modes round up to the next sample without extrapolation. Tanks use gravity
-  cisterns (UPC 1.6 gpf). Flush valves and continuous demands are excluded.
+| Parameter | Unit | Meaning |
+| --- | --- | --- |
+| total | LU | Integer sum from 1 to 5000 |
+| largest | LU | Largest individual load, at most total |
+
+Returns L/s. Choose 1 or a key of `enStarts` (2, 3, 4, 5, 8, 15). Other loads throw.
+`enStarts` maps LU to initial L/s. `enJoin` and `enEnd` are [LU, L/s] points.
+
+- EN 806-3:2006 Tables 2, 3.2 and 3.7 supply LU and copper and PVC-C bores.
+  Use [Annex B][curve] Figure B.1 approximated by log-log interpolation through Figure 2
+  of the linked study. Multiple 1 LU outlets use the 2 LU line.
+- `ipc` uses [2015 IPC E103.3(2)][ipc] private weights (unverified) and
+  [E103.3(3)][hunter] flush-tank demand. US dishwashers accept hot or combined only.
+- `upc` uses [2022 California Plumbing Code Table 610.3][upc] with 75% per side for mixed outlets.
+  Supply `upcTable` as positive [WSFU, US gpm] pairs from the [applicable curve][chart].
+  Increase WSFU strictly and never decrease flow. Exact UPC samples are unverified and omitted.
+- `upcIpc` combines UPC weights and IPC flow. [Phoenix][worksheet] lists both codes.
+  Approval of this combination is unverified. US modes round up without extrapolation.
+  IPC flow ends at 50 WSFU. Tanks use gravity cisterns (UPC 1.6 gpf).
+### Pipe speed · velocity
+    velocity(flowLs: number, diameterMm: number): number
+
+| Parameter | Unit | Meaning |
+| --- | --- | --- |
+| flowLs | L/s | Positive flow |
+| diameterMm | mm | Internal diameter, 1–1000 |
+
+Returns full-area speed in m/s. Zero flow and invalid bores throw.
+### Darcy factor · frictionFactor
+    frictionFactor(re: number, relativeRoughness: number): number
+
+| Parameter | Unit | Meaning |
+| --- | --- | --- |
+| re | — | Positive Reynolds number |
+| relativeRoughness | — | Absolute roughness divided by bore, 0 inclusive to 1 exclusive |
+
+Returns the dimensionless Darcy factor. Out-of-range inputs throw.
+### Pipe losses · headLoss
+    headLoss(flowLs: number, pipe: Pipe)
+
+| Parameter | Unit | Meaning |
+| --- | --- | --- |
+| flowLs | L/s | Positive flow |
+| pipe | mixed | Bore, length, fittings and resistance |
+
+Returns `speedMs` and the heads `majorM`, `minorM` and `lossM` (sum).
+`Pipe` needs `diameterMm`, positive `lengthM`, nonnegative `minorK` and `resistance`.
+`Resistance` selects `method: "darcy"` with `roughnessMm` and `viscosityM2s` or
+`method: "hazen"` with `c`. Invalid methods and water properties throw.
+
 - Darcy–Weisbach uses 64/Re through 2000 and the Colebrook–White equation from 4000,
   interpolating friction factor linearly between endpoints. Minor head is ΣK v²/(2g).
-  Alternatively supply `{ method: "hazen", c: 130 }` with the applicable coefficient.
   Hazen–Williams uses 10.67 L (Q/C)^1.852 / D^4.87 in m and m³/s.
   Static and friction calculations omit endpoint velocity-head differences.
-
-### Pipe reference inputs
-
+### Pipe reference inputs · materials
 Select coefficients for the installed product. The columns can refer to different products.
 
 | materials key | Hazen C (`c`) | Absolute roughness (`roughnessMm`) |
@@ -88,30 +118,40 @@ Select coefficients for the installed product. The columns can refer to differen
 | pex | [Uponor PEX-a 163][pex] | [Uponor PE-X 0.0005][pexk] |
 | ppr | [Aquatherm 150][pp] | [Aquatherm Blue Pipe 0.007][ppk] |
 | copper | [Aquatherm comparison 135][cu] | [KME 0.0015][cuk] |
+| cpvc | — | [TiSoft 0.0015][rough] |
 | pvc | [IPEX 150][pvc] | [Vinidex PVC-U and PVC-O 0.003][pvck] |
+### Supply network · checkSupply
+    checkSupply(root: Supply, source: Source)
 
-## Drainage
+| Parameter | Unit | Meaning |
+| --- | --- | --- |
+| root | mixed | First pipe in the circuit |
+| source | mixed | Circuit with pressureKPa, densityKgM3 and optional minimumKPa |
 
-```ts
-import { checkDrain, frequency } from "aich-plumb";
+Returns `rows` (one `SupplyRow` per pipe with demand, losses, path, bore, pressure and checks),
+`taps`, `governing` and `pass`. Invalid trees or inconsistent elevations throw.
+`Supply` adds tree fields, rise, elevation, positive `maxSpeedMs` and nonnegative `maxLossM` to
+`Pipe`. Each `Tap` pairs an `outlet` with nonnegative `minimumKPa`.
 
-const result = checkDrain({
-  kind: "stack", id: "main", dn: 100, diameterMm: 104, maxSpeedMs: 3,
-  swept: true, stackVentDn: 100, secondaryDn: 0, fixtures: [],
-  children: [{
-    kind: "branch", id: "sink", dn: 50, diameterMm: 46, maxSpeedMs: 3,
-    gradientPct: 2, lengthM: 3, dropM: 0, bends90: 1, directionChangeDeg: 90,
-    ventDn: 0, fixtures: ["sink"], children: [],
-  }],
-}, "I", frequency.intermittent);
-console.log(result.governing.path, result.rows);
-```
+Use one tree per circuit. Count each mixed outlet once on the combined supply.
+Tanks take cold water only. Use density (950–1000 kg/m³) and viscosity (2e-7–2e-6 m²/s)
+at design temperature. Use Hazen C of 60–170 or roughness of 0–5 mm below 5% of bore.
+Model each high point as a pipe end. From source elevation 0 m, each `elevationM` must
+equal inlet elevation plus signed `riseM` within 1e-9 m. Positive rise goes uphill.
+Subtract ρg times rise plus loss from inlet pressure. The smallest tap margin governs.
+`governing.pressurePass` checks that tap alone. Every row must pass speed, loss, tap minima
+and the source pressure floor (default 0 kPa) at both ends. Try each proposed bore in turn.
+### Wastewater flow · waste
+    waste(system: System, k: number, fixtures: readonly Appliance[])
 
-Declare stacks from the drain toward upstream branches. A branch covers the complete
-trap-to-stack run. Use nominal DN for lookup and bore in mm for velocity. Positive vent
-diameters declare vented branches or secondary ventilation. Stack vents must cover stack DN.
-`dropM` covers steep drops, excluding the ordinary gradient. Exclude the connection bend
-from `bends90`. Include all changes in `directionChangeDeg`.
+| Parameter | Unit | Meaning |
+| --- | --- | --- |
+| system | — | A System from systems (I–IV) |
+| k | — | Usage factor from frequency |
+| fixtures | — | Nonempty list of Appliance keys from du |
+
+Returns `totalDu` (discharge units), `qwwLs` and design `flowLs`. Invalid factors or appliances throw.
+`du` columns follow `systems` order.
 
 EN 12056-2:2000 clauses 6.2–6.5, Tables 2–12 supply the data in `src/tables.ts`.
 Appliance keys are `basin`, `bidet`, `shower`, `pluggedShower`, `bath`, `sink`, `dishwasher`,
@@ -122,6 +162,32 @@ three sizes. In System III, `waste` and `checkDrain` throw a `RangeError` for an
 Table 3 permits K of 0.5, 0.7, 1 or 1.2. Qww = K √ΣDU.
 Capacity checks use the larger of Qww and the largest appliance discharge.
 No pumped or continuous inputs are included. Valve airflow uses Qww as Qtot.
+### Drain network · checkDrain
+    checkDrain(root: Drain, system: System, k: number)
+
+| Parameter | Unit | Meaning |
+| --- | --- | --- |
+| root | mixed | Drain tree with appliance fixtures |
+| system | — | I, II, III or IV |
+| k | — | Usage factor from frequency |
+
+Returns `rows`, `governing` and `pass`. Invalid trees and mixed System IV loads throw.
+A `Drain` has `dn`, `diameterMm`, positive `maxSpeedMs` and tree fields.
+A `Branch` (kind `branch`) has no children and needs `lengthM`, `gradientPct`, `dropM`,
+`bends90`, `directionChangeDeg` and `ventDn`. A `Stack` (kind `stack`) needs
+`stackVentDn`, `secondaryDn` and boolean `swept` (otherwise `TypeError`).
+
+`branches` stores `Size` tuples [DN, capacity in L/s, vent DN].
+`limits` lists minimum slope (%) and maximum length, bends and drop.
+`singleIII` gives appliance-specific geometry. `stacks` lists square and swept capacities
+with and without secondary ventilation. `branchAir` and `stackAir` multiply Qww for valve airflow.
+
+Declare stacks from the drain toward upstream branches. A branch covers the complete
+trap-to-stack run. Use nominal DN for lookup and bore in mm for velocity. Positive vent
+diameters declare vented branches or secondary ventilation. Stack vents must cover stack DN.
+`dropM` covers steep drops, excluding the ordinary gradient. Exclude the connection bend
+from `bends90`. Include all changes in `directionChangeDeg`.
+
 `selectedDn` is the first eligible hydraulic size for the declared ventilation mode and
 geometry. A null selection means no supported size. Check vent dimensions at the actual DN.
 Unlisted System II DN 100 WC branches and oversized System III branches return
@@ -129,30 +195,85 @@ Unlisted System II DN 100 WC branches and oversized System III branches return
 Failures govern over unknowns, then passes. Ties use the larger capacity or velocity ratio.
 Velocity is a full-area equivalent Q/A. Gravity head loss is null because the tables do
 not solve water depth or energy grade. These checks do not model partly filled flow.
+<!-- #endregion api -->
+## Worked examples
+<!-- #region worked -->
+### Cast iron main
+UT Austin example 10.3 gives 12.2 m from a chart. Compare the calculated loss below.
 
-System III supports selected single-appliance runs from Tables 6 and 9 with 1.8% minimum,
-DN 40 basins and DN 100 swept WC connections. WC loads use the upper range. Washers and
-WC9 are excluded on branches and stacks. Groups are excluded on branches.
-Single-appliance vents follow [England Approved Document H, H1 §1.24][vent] in mm,
-25 minimum or 32 for more than 15 m or more than five bends.
-Supply `ventLengthM` and `ventBends90` for the vent run. Each omitted measurement
-defaults to the drain branch. The row's `basis` identifies both sources.
-The EN Table 9 vent minimum is unverified.
-Use the vent diameter in mm for System III `ventDn`.
-System IV requires separate soil and waste trees. System II plain branches conservatively
-limit drops to 3 m through DN 70 and 1 m for mixed WC runs. Trap seals, fitting details,
-long vent adjustments, valve suitability and local amendments require separate checks.
+```js
+import { headLoss } from "aich-plumb";
 
-## Numerical references
+const pipe = {
+  diameterMm: 200,
+  lengthM: 1000,
+  minorK: 0,
+  resistance: { method: "darcy", roughnessMm: 0.12, viscosityM2s: 1e-6 },
+};
+console.log(Math.round(headLoss(50, pipe).lossM), "m");
+```
+
+```text
+12 m
+```
+### Kitchen sink
+EN 12056-2:2000 Tables 2–4 give 0.8 DU and a plain System I DN 50 capacity of 0.8 L/s.
+The sink discharge exceeds the intermittent estimate, so it sets the design flow.
+
+```js
+import { checkDrain, frequency } from "aich-plumb";
+
+const branch = {
+  kind: "branch", id: "sink", dn: 50, diameterMm: 46, maxSpeedMs: 3,
+  gradientPct: 2, lengthM: 3, dropM: 0, bends90: 1, directionChangeDeg: 90,
+  ventDn: 0, fixtures: ["sink"], children: [],
+};
+const row = checkDrain(branch, "I", frequency.intermittent).governing;
+console.log(row.flowLs, "L/s", "DN", row.selectedDn, row.status);
+```
+
+```text
+0.8 L/s DN 50 pass
+```
+<!-- #endregion worked -->
+## Validation
+<!-- #region validation -->
+The [test suite](https://github.com/aich-live/aich-plumb/tree/main/test) checks supply and drain
+trees, invalid inputs, published examples and all three printed outputs.
 
 - [UT Austin, Pipes B][ut], examples 10.2 and 10.3, give 9.83 m laminar oil head
-  (recomputed in the test; `headLoss` accepts water properties only) and 12.2 m turbulent water head (ν = 1e-6 m²/s). Tests allow 0.03 m and 0.35 m for rounding and
+  (recomputed in the test; `headLoss` accepts water properties only) and
+  12.2 m turbulent water head (ν = 1e-6 m²/s). Tests allow 0.03 m and 0.35 m for rounding and
   chart reading.
 - [Shamsi, Fluid Mechanics][ysu], example 17.2, gives Moody f ≈ 0.028 at Re 400000
   and ε/D = 0.004. The chart tolerance is 0.001. Independent Colebrook residual checks
   use 1e-10. Example 17.4 prints 90.3 ft. Recomputing in SI with
   300 US gpm, 1000 ft, 0.3355 ft bore and C = 100 gives 90.4 ft (tolerance 0.1 ft).
+<!-- #endregion validation -->
+## Limits
+<!-- #region limits -->
+Use intermittent residential loads. US fixture weights and the System III vent minimum
+need independent confirmation. No flush valves, pumped drainage or partial-flow depths.
 
+System III covers selected single-appliance branches (Tables 6 and 9, minimum 1.8%,
+DN 40 basins and DN 100 swept WC connections). WC loads use the upper range.
+Washers and WC9 are excluded throughout. Under [Approved Document H §1.24][vent],
+use `ventDn` in mm, minimum 25 or 32 above 15 m or five bends.
+Optional `ventLengthM` and `ventBends90` default to branch values. See the row’s `basis`.
+Separate System IV soil and waste trees. System II plain drops are limited to 3 m through
+DN 70 and 1 m for mixed WC runs. Check seals, fittings, long vents, valves and local rules separately.
+<!-- #endregion limits -->
+## Determinism and platforms
+Calculations run synchronously without network access. Keep fixture order fixed for ties.
+Allow for floating-point rounding across platforms.
+## Development
+Run `npm ci`, then `npm test` for lint, compilation and tests. Use `npm run build` followed by
+`node --test test/readme.mjs` for examples alone. Run `npm run site:dev` or `npm run site:build`.
+## License
+MIT OR Apache-2.0. Standards remain the property of their owners.
+The @stdlib numerical dependencies use Apache-2.0. See NOTICE and the bundled license files.
+<!-- #region sources -->
+[ci]: https://github.com/aich-live/aich-plumb/actions/workflows/ci.yml
 [ut]: https://caee.webhost.utexas.edu/prof/kinnas/319LAB/slides_s23/pipes_b.pdf
 [ysu]: https://ushamsi.people.ysu.edu/PSU/1-Fluid.pdf
 [rough]: https://www.ti-soft.com/en/support/help/heatingdesign/project/parameters/hydronic-settings/pipe-roughness/absolute_pipe_roughness
@@ -172,3 +293,4 @@ long vent adjustments, valve suitability and local amendments require separate c
 [cuk]: https://www.kme.com/fileadmin/SERVICE_AND_MEDIA/MEDIA/COPPER_PRODUCTS/COPPER_TUBES/SCT_General_Catalogue_EN.pdf#page=20
 [pvc]: https://ipexna.com/wp-content/uploads/2025/09/Manual-EN-IPEX-Pressure-Piping-Systems.pdf#page=51
 [pvck]: https://www.vinidex.com.au/app/uploads/pdf/VIN162-Supermain-PVC-O-Catalogue.pdf#page=6
+<!-- #endregion sources -->
