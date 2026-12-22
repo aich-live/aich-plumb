@@ -16,12 +16,12 @@ Drain checks do not predict water depth in partly filled pipes.
 <!-- #endregion why -->
 ## Performance
 <!-- #region performance -->
-Median of 55 one-second batches after one warm-up batch on @@MACHINE@@, Node @@RUNTIME@@.
+Median of 55 one-second batches after one warm-up batch on Intel Xeon Platinum 8255C at 2.50 GHz (Linux x64), Node v22.23.3.
 Each run checks a two-storey house with four taps open and all 15 fixtures connected to the stack.
 
 | Runs/s | µs/run | Worked examples within tolerance |
 | ---: | ---: | ---: |
-| @@RATE@@ | @@MICROS@@ | @@AGREEMENT@@ |
+| 31,332 | 31.9 | 4 of 4 |
 <!-- #endregion performance -->
 ## Install
 Run `npm install aich-plumb`. Use ES modules on Node.js 22+ on Linux, macOS or Windows.
