@@ -1,0 +1,176 @@
+/* The two vertical pipes connect every row, including the floor headers.
+   Flexible branch lengths keep pressure and drain labels aligned. */
+.house {
+  --idle: var(--vp-c-text-3);
+  --slow: #007b72;
+  --mid: #2563cf;
+  --fast: #c15900;
+  --waste: #8973a8;
+  font-size: 14px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  color: var(--vp-c-text-1);
+}
+
+.dark .house {
+  --slow: #52d9bd;
+  --mid: #72afff;
+  --fast: #ffab54;
+  --waste: #bb9bdb;
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 14px;
+  font-weight: 600;
+}
+
+.controls label {
+  display: grid;
+  gap: 4px;
+}
+
+input, select {
+  accent-color: var(--mid);
+  cursor: pointer;
+}
+
+input[type="range"] {
+  width: 100%;
+  min-width: 0;
+  appearance: auto;
+}
+
+select {
+  appearance: auto;
+  background: var(--vp-c-bg);
+  padding: 4px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 4px;
+}
+
+.house :is(input, select):focus-visible {
+  outline: 2px solid var(--mid);
+  outline-offset: 2px;
+}
+
+.summary, .key, .ends {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.summary {
+  background: var(--vp-c-bg-soft);
+  padding: 8px;
+  margin-top: 12px;
+}
+
+.key {
+  justify-content: center;
+  gap: 5%;
+  padding: 10px 0;
+}
+
+.key i, .pipe {
+  display: inline-block;
+  height: 4px;
+  background: var(--idle);
+  vertical-align: middle;
+  margin-right: 5px;
+  transition: background-color .15s;
+}
+
+.pipe {
+  background: var(--branch);
+}
+
+.key i {
+  width: 16px;
+}
+
+.floor {
+  border-left: 6px solid var(--feed);
+  border-right: 6px double var(--waste);
+}
+
+.line {
+  display: grid;
+  grid-template-columns: 10em 1fr 5.5em 3em 4em;
+  align-items: center;
+  text-align: right;
+  min-height: 34px;
+}
+
+.heading {
+  background: var(--vp-c-bg-soft);
+  padding-right: 8px;
+}
+
+.heading strong {
+  grid-column: span 2;
+  text-align: left;
+  padding-left: 8px;
+}
+
+label.line {
+  cursor: pointer;
+}
+
+label.line:hover, label.line:focus-within {
+  background: var(--vp-c-bg-soft);
+}
+
+.tap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tap::before {
+  content: "";
+  width: 12px;
+  border-top: 4px solid var(--branch);
+}
+
+.tap input {
+  appearance: auto;
+  width: 16px;
+  height: 16px;
+}
+
+.drain::after {
+  display: inline-block;
+  content: "";
+  width: 30%;
+  margin-left: 4px;
+  border-top: 2px solid var(--waste);
+  vertical-align: middle;
+}
+
+.low {
+  color: var(--vp-c-danger-1);
+  font-weight: 700;
+}
+
+.ends {
+  padding-top: 6px;
+}
+
+@media (max-width: 520px) {
+  .house {
+    font-size: 13px;
+  }
+
+  .line {
+    grid-template-columns: 9.5em 1fr 5.2em 2.3em 3em;
+    min-height: 38px;
+  }
+
+  .controls {
+    gap: 8px;
+  }
+}

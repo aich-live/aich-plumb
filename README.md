@@ -5,13 +5,24 @@ Calculate residential water demand, pipe pressure losses and sanitary drain capa
 [![CI](https://github.com/aich-live/aich-plumb/actions/workflows/ci.yml/badge.svg)][ci]
 [![npm](https://img.shields.io/npm/v/aich-plumb)](https://www.npmjs.com/package/aich-plumb)
 [![License](https://img.shields.io/badge/license-MIT_OR_Apache--2.0-blue)](#license)
-## What it does
-- Estimate demand from EN 806-3:2006 Table 2 and Annex B or US fixture weights
-  (2015 IPC E103.3 and 2021 UPC Table 610.3).
-- Compute Darcy–Weisbach or Hazen–Williams losses and find the tap with least pressure margin.
-- Screen branches, stacks and vents against EN 12056-2:2000 §§6.2–6.5, Tables 2–12.
+## Why use it
+<!-- #region why -->
+- Estimate demand from EN 806-3 loading units or IPC and UPC weights at each fork in the supply tree.
+- Find the tap with the least pressure to spare, even when other taps have lower pressure.
+- Separate fitting losses from pipe friction with Darcy–Weisbach or Hazen–Williams.
+- Check drain bends, fall and vent sizes as well as flow capacity (EN 12056-2 §§6.2–6.5).
 
-Use L/s, mm for bores, m for lengths and head, m/s for speed and kPa for gauge pressure.
+Drain checks do not predict water depth in partly filled pipes.
+<!-- #endregion why -->
+## Performance
+<!-- #region performance -->
+Median of 55 one-second batches after one warm-up batch on @@MACHINE@@, Node @@RUNTIME@@.
+Each run checks a two-storey house with four taps open and all 15 fixtures connected to the stack.
+
+| Runs/s | µs/run | Worked examples within tolerance |
+| ---: | ---: | ---: |
+| @@RATE@@ | @@MICROS@@ | @@AGREEMENT@@ |
+<!-- #endregion performance -->
 ## Install
 Run `npm install aich-plumb`. Use ES modules on Node.js 22+ on Linux, macOS or Windows.
 ## Quick start
@@ -20,14 +31,8 @@ Find the speed in a 16 mm copper shower feed.
 
 ```js
 import { demand, velocity } from "aich-plumb";
-
-const circuit = {
-  model: "en",
-  side: "cold",
-};
-const load = demand(circuit, ["shower"]);
-const boreMm = 16;
-const speed = velocity(load.flowLs, boreMm);
+const load = demand({ model: "en", side: "cold" }, ["shower"]);
+const speed = velocity(load.flowLs, 16);
 console.log(load.flowLs, "L/s", speed.toFixed(2), "m/s");
 ```
 
@@ -37,6 +42,7 @@ console.log(load.flowLs, "L/s", speed.toFixed(2), "m/s");
 <!-- #endregion quick -->
 ## API
 <!-- #region api -->
+Use L/s, mm for bores, m for lengths and head, m/s for speed and kPa for gauge pressure.
 Use finite numbers. Invalid ranges and unsupported loads throw `RangeError`.
 For both trees, give each node a unique nonblank `id`, a `fixtures` array and a `children` array.
 Each leaf needs at least one fixture.
@@ -203,11 +209,8 @@ UT Austin example 10.3 gives 12.2 m from a chart. Compare the calculated loss be
 
 ```js
 import { headLoss } from "aich-plumb";
-
 const pipe = {
-  diameterMm: 200,
-  lengthM: 1000,
-  minorK: 0,
+  diameterMm: 200, lengthM: 1000, minorK: 0,
   resistance: { method: "darcy", roughnessMm: 0.12, viscosityM2s: 1e-6 },
 };
 console.log(Math.round(headLoss(50, pipe).lossM), "m");
@@ -222,7 +225,6 @@ The sink discharge exceeds the intermittent estimate, so it sets the design flow
 
 ```js
 import { checkDrain, frequency } from "aich-plumb";
-
 const branch = {
   kind: "branch", id: "sink", dn: 50, diameterMm: 46, maxSpeedMs: 3,
   gradientPct: 2, lengthM: 3, dropM: 0, bends90: 1, directionChangeDeg: 90,
