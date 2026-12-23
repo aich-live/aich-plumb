@@ -5,6 +5,13 @@ Calculate residential water demand, pipe pressure losses and sanitary drain capa
 [![CI](https://github.com/aich-live/aich-plumb/actions/workflows/ci.yml/badge.svg)][ci]
 [![npm](https://img.shields.io/npm/v/aich-plumb)](https://www.npmjs.com/package/aich-plumb)
 [![License](https://img.shields.io/badge/license-MIT_OR_Apache--2.0-blue)](#license)
+
+[![Two-storey house with the pressure at every tap and the drain sizes](https://raw.githubusercontent.com/aich-live/aich-plumb/main/docs/demo.webp)](https://plumb.aich.live)
+
+**[Live demo](https://plumb.aich.live)** · [Guide](https://plumb.aich.live/guide) · [Examples](https://plumb.aich.live/examples) · [API](https://plumb.aich.live/api) · [Validation](https://plumb.aich.live/validation)
+
+**Speed:** 31,332 checks per second of a two-storey house with 15 fixtures. [Conditions and more figures](#performance)
+
 ## Why use it
 <!-- #region why -->
 - Estimate demand from EN 806-3 loading units or IPC and UPC weights at each fork in the supply tree.
