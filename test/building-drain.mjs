@@ -182,7 +182,7 @@ for (const [name, change, message] of [
 }
 
 test("a WC enters as a branch, where the table gives its least DN, and not in the drain's fixtures", () => {
-  const narrow = { dn: 70, diameterMm: 69, gradientPct: 3, minSpeedMs: 0 };
+  const narrow = { dn: 70, diameterMm: 69, gradientPct: 6 };
   for (const system of ["I", "II", "III", "IV"]) {
     for (const wc of ["wc6", "wc7_5", ...(system === "III" ? [] : ["wc9"])]) {
       const own = drain("main", [], { ...narrow, fixtures: [wc] });
