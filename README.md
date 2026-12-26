@@ -291,6 +291,8 @@ stack or branch that enters a building drain), `governing` and `pass` over both.
 
 - `reasons` lists what fails: `capacity`, `speed below minimum`, `speed above maximum`,
   `gradient below minimum` or `DN below a pipe that enters`.
+- `capacityLs` is always that at the stated filling. From a filling of 0.94 up to 1 it falls again, so a flow
+  can fail there although a lower depth would carry it.
 - `filling` and `speedMs` are null if the flow does not fit with a free surface.
 - `outside formula range` with `pass: null` marks a Reynolds number below 4000.
 - A roughness below 0.2 mm throws. In [NBS Monograph 86][nbs], Table 4, new pipes measured at most 0.18 mm
@@ -298,6 +300,7 @@ stack or branch that enters a building drain), `governing` and `pass` over both.
 - A bore more than 8 % above `dn` throws, as it is most likely the outside diameter. This finds 110 mm for
   DN 100. It does not find 160 mm for DN 150.
 - System IV waste and soil stacks stay separate and may enter the same building drain.
+- A drain with continuous or pumped flow alone throws, because each end of the tree needs an appliance.
 <!-- #endregion api -->
 ## Worked examples
 <!-- #region worked -->
@@ -381,7 +384,7 @@ picked, and names the values that are left out with the reason.
 | Source | Values | Accepted beyond half of the last printed digit |
 | --- | ---: | ---: |
 | [Geberit][geberit], calculated, filling 0.5 and 0.7, stated roughness 1.0 mm | 76 | 0.07 % |
-| [Düker][dueker], calculated, filling 0.5, 0.7 and 1.0, compared at 1.0 mm | 24 | 0.4 % |
+| [Düker][dueker], calculated, filling 0.5, 0.7 and 1.0, compared at 1.0 mm | 24 | 0.1 % |
 
 | Source | Values | Accepted deviation |
 | --- | ---: | ---: |

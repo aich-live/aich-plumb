@@ -8,6 +8,7 @@
   the real DN of the ventilating pipe. Calculations are unchanged.
 - Added `checkBuildingDrain` for a drain that takes stacks, branches or other drains, and `partFullFlow` for
   the capacity of a drain at a stated filling. Roughness, filling and the limits have no defaults.
+- Added the dependency `@stdlib/math-base-special-acos`.
 
 ## 0.2.1 (2026-12-20)
 

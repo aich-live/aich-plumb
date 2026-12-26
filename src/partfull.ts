@@ -69,6 +69,12 @@ export function roughnessError() {
   return new RangeError("Expected roughnessMm of a drain in use, such as 1.0 mm, not of a new pipe");
 }
 
+/**
+ * Capacity and speed of a drain at a stated filling. State the roughness of a drain in use, such as 1.0 mm
+ * (Geberit 2022, table 15), and not of a new pipe. The formula, Colebrook-White with four times the
+ * hydraulic radius, comes from full pipes, and two sources speak against it: the Hydraulics 2 notes of the
+ * University of Manchester, section 2.3, and Koutsospyrou et al., Processes 13 (2025) 1089.
+ */
 export function partFullFlow(section: DrainSection) {
   checkSection(section);
   const flow = flowAt(section, section.filling);

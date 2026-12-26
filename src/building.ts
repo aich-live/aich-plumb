@@ -115,8 +115,10 @@ function evaluate(pipe: BuildingDrain, load: Load, entering: readonly Load[], k:
 }
 
 /**
- * State the roughness of a drain in use, such as 1.0 mm, and not of a new pipe. The formula comes from
- * full pipes, and README names two sources that speak against it in partly filled ones.
+ * Check a drain that takes stacks, branches or other drains, with everything that enters it. State the
+ * roughness of a drain in use, such as 1.0 mm (Geberit 2022, table 15), and not of a new pipe. The formula
+ * comes from full pipes, and two sources speak against it in partly filled ones: the Hydraulics 2 notes of
+ * the University of Manchester, section 2.3, and Koutsospyrou et al., Processes 13 (2025) 1089.
  */
 export function checkBuildingDrain(root: BuildingDrain, system: System, k: number) {
   if (root.kind !== "building drain") throw new RangeError('Expected a root of kind "building drain"');

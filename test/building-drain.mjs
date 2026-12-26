@@ -169,6 +169,7 @@ for (const [name, change, message] of [
 
 test("refuses an empty drain, a wrong factor and a stack as the root", () => {
   assert.throws(() => check(drain("main", [])), /Empty terminal pipe/);
+  assert.throws(() => check(drain("main", [], { pumpedLs: 2 })), /Empty terminal pipe/);
   assert.throws(() => checkBuildingDrain(drain("main", [flat("a")]), "I", 0.6), /Table 3/);
   assert.throws(() => check(drain("main", [flat("a")]), "V"), RangeError);
   assert.throws(() => check(flat("a")), /kind/);

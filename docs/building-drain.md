@@ -95,8 +95,8 @@ tolerances are not blind. The trial column covers all values of the source and n
 | Source | Picked | Accepted | Trial with every value |
 |---|---|---|---|
 | [Geberit 2022][geberit], tables 15 to 30, stated roughness 1.0 mm | 64 flows and 12 speeds: 31 bores from 26 to 295 mm, 0.5 to 5 %, filling 0.5 and 0.7 | half of the last printed digit + 0.07 % | 1,278 of 1,280 values: + 0.07 % at most, and two left out |
-| [Düker 2011][dueker], p. 74, roughness not stated, compared at 1.0 mm | 24 flows: eight bores from 51 to 314 mm, 0.6 to 3 %, filling 0.5, 0.7 and 1.0 | half of the last printed digit + 0.4 % | 432 flows: + 0.40 % at most, and one left out |
-| [NBS Monograph 86][nbs], Table 4, measured, drains just full, average roughness of each drain, 1.0e-6 m²/s | all 14 flows that the source does not mark as estimated, bores 74 to 165 mm | 5 % | −3.2 to +1.8 % |
+| [Düker 2011][dueker], p. 74, roughness not stated, compared at 1.0 mm | 24 flows: eight bores from 51 to 314 mm, 0.6 to 3 %, filling 0.5, 0.7 and 1.0 | half of the last printed digit + 0.1 % | 432 flows: + 0.05 % at most, but for one that needs + 0.40 % (51 mm at 2 %, filling 0.5) and one left out |
+| [NBS Monograph 86][nbs], Table 4, measured, drains just full, average roughness of each drain. It states no water temperature. 1.0e-6 m²/s is assumed, for 20 °C | all 14 flows that the source does not mark as estimated, bores 74 to 165 mm | 5 % | −3.2 to +1.8 %. For water at 10 °C: −4.9 to +0.2 % |
 | [Approved Document H][adh], Table 6, filling 0.75, roughness not stated, compared at 0.6 mm | 4 of 5 flows, bores 75 and 100 mm | 6 % | −5.2 to +1.8 % |
 
 The 118 values are in `test/data/part-full.json` with their source, the rule that picked them, and those

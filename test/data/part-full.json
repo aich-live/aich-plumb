@@ -46,7 +46,7 @@
     "roughnessMm": 1,
     "roughness": "not stated, the page follows 1.0 mm",
     "viscosityM2s": 1.307e-06,
-    "tolerancePct": 0.4,
+    "tolerancePct": 0.1,
     "columns": ["page", "diameterMm", "gradientPct", "filling", "printed"],
     "flowLs": [
       [74, 51, 1.2, 0.5, "0.5"], [74, 75, 1.7, 0.5, "1.7"], [74, 103, 3, 0.5, "5.3"],
@@ -67,6 +67,7 @@
     "url": "https://nvlpubs.nist.gov/nistpubs/Legacy/MONO/nbsmonograph86.pdf",
     "rule": "Every measured value. Bore in inches, roughness in 1e-4 ft, gradient in sixteenths of an inch per foot, flow in US gallons per minute.",
     "roughness": "average of each drain, from the same measurements",
+    "viscosity": "assumed for 20 °C, the source states no temperature",
     "viscosityM2s": 1e-06,
     "tolerancePct": 5,
     "columns": ["material", "boreIn", "roughness", "[gradient, flow]"],
