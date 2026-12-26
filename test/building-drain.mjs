@@ -98,6 +98,19 @@ test("the higher of the two speeds has to stay below the maximum", () => {
   assert.equal(steep.speedRatio, steep.speedAtFillingMs / 2.5);
 });
 
+test("a limit that is not stated is named, and the others still decide", () => {
+  assert.deepEqual(only({}).notChecked, []);
+  const steep = only({ gradientPct: 15, maxSpeedMs: undefined });
+  assert.ok(steep.speedAtFillingMs > 2.5);
+  assert.deepEqual([steep.pass, steep.notChecked], [true, ["highest speed"]]);
+  assert.deepEqual([steep.speedRatio, steep.limits.maxSpeedMs], [null, null]);
+  const { maxSpeedMs, ...without } = drain("main", [flat("a")], { minSpeedMs: 0, minGradientPct: 0 });
+  const result = check(without);
+  assert.deepEqual(result.rows[0].notChecked, ["least speed", "highest speed", "least gradient"]);
+  assert.ok(result.governing.pass);
+  assert.deepEqual(only({ pumpedLs: 5, maxSpeedMs: undefined }).reasons, ["capacity"]);
+});
+
 test("gradient below the stated minimum, and a drain narrower than what enters it", () => {
   assert.deepEqual(only({ minGradientPct: 1.25 }).reasons, ["gradient below minimum"]);
   const narrow = check(drain("main", [flat("a")], { dn: 90, diameterMm: 81.4, gradientPct: 3 }));
@@ -156,8 +169,9 @@ for (const [name, change, message] of [
   ["a negative pumped flow", { pumpedLs: -1 }, /pumpedLs/],
   ["no least speed", { minSpeedMs: undefined }, /minSpeedMs/],
   ["no place for the least speed", { minSpeedAt: undefined }, /minSpeedAt/],
-  ["no highest speed", { maxSpeedMs: undefined }, /maxSpeedMs/],
-  ["a highest speed of 0", { maxSpeedMs: 0 }, /maxSpeedMs/],
+  ["a highest speed of 0", { maxSpeedMs: 0 }, /maxSpeedMs.*leave it out/],
+  ["an endless highest speed", { maxSpeedMs: Infinity }, /maxSpeedMs.*leave it out/],
+  ["a highest speed of null", { maxSpeedMs: null }, /maxSpeedMs.*leave it out/],
   ["no least gradient", { minGradientPct: undefined }, /minGradientPct/],
   ["another kind", { kind: "drain" }, /kind/],
   ["an ID that a stack has", { id: "a" }, /repeated pipe ID/],
@@ -167,16 +181,33 @@ for (const [name, change, message] of [
   });
 }
 
+test("a WC enters as a branch, where the table gives its least DN, and not in the drain's fixtures", () => {
+  const narrow = { dn: 70, diameterMm: 69, gradientPct: 3, minSpeedMs: 0 };
+  for (const system of ["I", "II", "III", "IV"]) {
+    for (const wc of ["wc6", "wc7_5", ...(system === "III" ? [] : ["wc9"])]) {
+      const own = drain("main", [], { ...narrow, fixtures: [wc] });
+      assert.throws(() => check(own, system), error => error instanceof RangeError && /WC as a branch/.test(error.message));
+      const { rows: [row], stacks: [entering], pass } = check(drain("main", [branch("wc", [wc], 70)], narrow), system);
+      assert.deepEqual([row.pass, entering.pass, pass], [true, false, false], `${system} ${wc}`);
+    }
+  }
+  const upper = drain("upper", [], { fixtures: ["basin", "wc6"] });
+  assert.throws(() => check(drain("main", [flat("a"), upper])), /WC as a branch/);
+});
+
 test("refuses an empty drain, a wrong factor and a stack as the root", () => {
   assert.throws(() => check(drain("main", [])), /Empty terminal pipe/);
-  assert.throws(() => check(drain("main", [], { pumpedLs: 2 })), /Empty terminal pipe/);
+  const plant = drain("plant", [], { pumpedLs: 2 });
+  assert.throws(() => check(plant), /lifting plant.*alone cannot be stated yet.*#8/);
+  assert.throws(() => check(drain("main", [flat("a"), plant])), /lifting plant.*alone cannot be stated yet.*#8/);
   assert.throws(() => checkBuildingDrain(drain("main", [flat("a")]), "I", 0.6), /Table 3/);
   assert.throws(() => check(drain("main", [flat("a")]), "V"), RangeError);
   assert.throws(() => check(flat("a")), /kind/);
 });
 
-test("published bores pass the outside diameter check, and DN 150 with 160 mm is not caught", () => {
-  for (const [dn, diameterMm] of [[80, 85.4], [100, 107.8], [250, 266.6], [150, 160]]) {
+test("published bores pass the outside diameter check, and some outside diameters are not caught", () => {
+  const outside = [[70, 75], [90, 90], [125, 125], [150, 160]];
+  for (const [dn, diameterMm] of [[80, 85.4], [100, 107.8], [250, 266.6], ...outside]) {
     assert.doesNotThrow(() => check(drain("main", [branch("sink", ["sink"], 50)], { dn, diameterMm })));
   }
 });

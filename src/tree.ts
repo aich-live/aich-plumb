@@ -9,12 +9,13 @@ export interface Tree<T, F> {
 export function traverse<T extends Tree<T, unknown>, R>(
   root: T,
   evaluate: (node: T, children: R[], path: string[]) => R,
+  empty = "Empty terminal pipe",
 ) {
   const seen = new Set<string>();
   function visit(node: T, parent: string[]): R {
     if (!node.id.trim() || seen.has(node.id)) throw new RangeError("Invalid or repeated pipe ID");
     seen.add(node.id);
-    if (!node.fixtures.length && !node.children.length) throw new RangeError("Empty terminal pipe");
+    if (!node.fixtures.length && !node.children.length) throw new RangeError(empty);
     const path = [...parent, node.id];
     return evaluate(node, node.children.map(child => visit(child, path)), path);
   }
@@ -24,13 +25,18 @@ export function traverse<T extends Tree<T, unknown>, R>(
 interface Checked {
   pass: boolean | null;
   utilization: number;
-  speedRatio: number;
+  /** null if no highest speed is stated. */
+  speedRatio: number | null;
+}
+
+function ratio(row: Checked) {
+  return Math.max(row.utilization, row.speedRatio ?? 0);
 }
 
 /** Failures govern over unknowns, then passes. Ties use the larger capacity or velocity ratio. */
 export function worst<R extends Checked>(rows: readonly R[]) {
   return rows.reduce((a, b) => {
     if (a.pass !== b.pass) return a.pass === false || b.pass === true ? a : b;
-    return Math.max(a.utilization, a.speedRatio) >= Math.max(b.utilization, b.speedRatio) ? a : b;
+    return ratio(a) >= ratio(b) ? a : b;
   });
 }

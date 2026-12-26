@@ -22,13 +22,17 @@ export interface BuildingDrain extends DrainSection, Tree<BuildingDrain | Drain,
   /** 0 states that there is no limit. */
   minSpeedMs: number;
   minSpeedAt: SpeedAt;
-  maxSpeedMs: number;
+  /** Left out if there is no limit. */
+  maxSpeedMs?: number;
   /** 0 states that there is no limit. */
   minGradientPct: number;
 }
 
 export type Reason = "capacity" | "speed below minimum" | "speed above maximum" | "gradient below minimum"
   | "DN below a pipe that enters" | "outside formula range";
+
+/** A limit that the caller has not set. */
+export type NotChecked = "least speed" | "highest speed" | "least gradient";
 
 interface Load {
   totalDu: number;
@@ -44,18 +48,23 @@ function stated(value: number, label: string) {
 
 function checkInputs(pipe: BuildingDrain) {
   checkSection(pipe);
-  // New pipes measured 0.18 mm at most and old ones 0.67 mm at least (NBS Monograph 86, Table 4).
+  // On average over each drain, new pipes measured 0.18 mm at most and old ones 0.67 mm at least. Single
+  // values are 0.23 and 0.49 mm (NBS Monograph 86, Table 4).
   if (pipe.roughnessMm < 0.2) throw roughnessError();
   if (positive(pipe.dn) === 110) throw new RangeError("110 mm may be OD. Check for DN 100");
   if (pipe.diameterMm > 1.08 * pipe.dn) {
     throw new RangeError("Expected diameterMm as the inside diameter, at most 8% above dn");
   }
+  if (pipe.fixtures.some(fixture => fixture.startsWith("wc"))) {
+    throw new RangeError("Declare a WC as a branch that enters the drain, so that its least DN is checked");
+  }
   stated(pipe.continuousLs, "continuousLs");
   stated(pipe.pumpedLs, "pumpedLs");
   stated(pipe.minSpeedMs, "minSpeedMs");
   stated(pipe.minGradientPct, "minGradientPct");
-  if (!Number.isFinite(pipe.maxSpeedMs) || pipe.maxSpeedMs <= 0) {
-    throw new RangeError("Expected maxSpeedMs above 0 in m/s");
+  const { maxSpeedMs } = pipe;
+  if (maxSpeedMs !== undefined && (!Number.isFinite(maxSpeedMs) || maxSpeedMs <= 0)) {
+    throw new RangeError("Expected maxSpeedMs above 0 in m/s. If there is no limit, leave it out");
   }
   if (pipe.minSpeedAt !== "filling" && pipe.minSpeedAt !== "flow") {
     throw new RangeError('Expected minSpeedAt "filling" or "flow"');
@@ -86,6 +95,14 @@ function hydraulics(pipe: BuildingDrain, flowLs: number) {
   return { known: true, design, depth, actual };
 }
 
+function unset(pipe: BuildingDrain) {
+  const names: NotChecked[] = [];
+  if (pipe.minSpeedMs === 0) names.push("least speed");
+  if (pipe.maxSpeedMs === undefined) names.push("highest speed");
+  if (pipe.minGradientPct === 0) names.push("least gradient");
+  return names;
+}
+
 function evaluate(pipe: BuildingDrain, load: Load, entering: readonly Load[], k: number, path: string[]) {
   const { totalDu, continuousLs, pumpedLs } = load;
   const qwwLs = wasteFlow(k, totalDu);
@@ -95,22 +112,23 @@ function evaluate(pipe: BuildingDrain, load: Load, entering: readonly Load[], k:
   const speedAtFillingMs = design?.speedMs ?? null;
   const compared = pipe.minSpeedAt === "flow" ? speedMs : speedAtFillingMs;
   const utilization = design ? flowLs / design.capacityLs : 0;
-  const speedRatio = Math.max(speedAtFillingMs ?? 0, speedMs ?? 0) / pipe.maxSpeedMs;
+  const speedRatio = pipe.maxSpeedMs === undefined ? null
+    : Math.max(speedAtFillingMs ?? 0, speedMs ?? 0) / pipe.maxSpeedMs;
   const reasons: Reason[] = [];
   if (!known) reasons.push("outside formula range");
   if (utilization > 1) reasons.push("capacity");
   if (compared !== null && compared < pipe.minSpeedMs) reasons.push("speed below minimum");
-  if (speedRatio > 1) reasons.push("speed above maximum");
+  if (speedRatio !== null && speedRatio > 1) reasons.push("speed above maximum");
   if (pipe.gradientPct < pipe.minGradientPct) reasons.push("gradient below minimum");
   if (entering.some(other => other.dn > pipe.dn)) reasons.push("DN below a pipe that enters");
   const failed = reasons.some(reason => reason !== "outside formula range");
   const pass = failed ? false : known ? true : null;
   const { dn, diameterMm, gradientPct, roughnessMm, viscosityM2s, filling, minSpeedMs, minSpeedAt,
-    maxSpeedMs, minGradientPct } = pipe;
+    maxSpeedMs = null, minGradientPct } = pipe;
   return { path, dn, diameterMm, gradientPct, roughnessMm, viscosityM2s,
     limits: { filling, minSpeedMs, minSpeedAt, maxSpeedMs, minGradientPct },
     totalDu, qwwLs, continuousLs, pumpedLs, flowLs, capacityLs: design?.capacityLs ?? null, utilization,
-    filling: depth, speedMs, speedAtFillingMs, speedRatio, reasons, pass,
+    filling: depth, speedMs, speedAtFillingMs, speedRatio, reasons, notChecked: unset(pipe), pass,
     status: pass === null ? "outside formula range" : pass ? "pass" : "fail" };
 }
 
@@ -134,7 +152,7 @@ export function checkBuildingDrain(root: BuildingDrain, system: System, k: numbe
       rows.push(evaluate(pipe, load, children, k, path));
     }
     return load;
-  });
+  }, "Empty terminal pipe. A lifting plant or continuous flow alone cannot be stated yet (aich-live/aich-plumb#8)");
   const governing = worst([...rows, ...stacks.map(stack => stack.governing)]);
   return { rows, stacks, governing, pass: governing.pass };
 }

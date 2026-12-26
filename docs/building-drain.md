@@ -54,6 +54,11 @@ The library sets none of these. They are examples of what a caller can state, wi
 | [Geberit 2022][geberit], tables 15 to 30 | 1.0 mm, called operating roughness |
 | [NBS Monograph 86][nbs], Table 4, measured, average for each drain | plastic 0.005 to 0.02 mm, new metal 0.04 to 0.18 mm, cast iron from before 1939 0.7 to 0.8 mm |
 
+**Not checked.** Geberit asks for more than this table holds. A collecting drain without a stack needs at
+least one vent of DN 70 through the roof (p. 39), and a house of one storey without a stack is that case. An
+example on p. 77 adds a highest gradient of 2 %. The library knows neither the vents of a drain nor a highest
+gradient.
+
 The bore matters more than the temperature. At 1 %, `y = 0.5` and 1.0 mm, a DN 100 pipe carries 2.5 l/s
 with a bore of 96 mm and 3.0 l/s with 103 mm. Water at 20 °C instead of 10 °C changes the capacity by
 0.3 %. At 10 °C the viscosity is 1.307e-6 m²/s ([Kestin et al. 1978][viscosity], table 2), and the
@@ -64,14 +69,20 @@ comparisons below use it unless they say otherwise.
 `partFullFlow` gives the capacity of one pipe. `checkBuildingDrain` checks a tree of building drains and the
 stacks and branches that enter them. The [README][api] lists every field. These are the reasons behind it:
 
-- Every input is required. Nothing that makes a pass easier is assumed.
+- Every input is required, but for `maxSpeedMs`, because some codes have no highest speed. The result then
+  lists `highest speed` in `notChecked`, as it lists a least speed or gradient of 0. Nothing that makes a
+  pass easier is assumed.
+- A WC in the `fixtures` of the drain itself is refused. As a branch it gets the least DN that `checkDrain`
+  has for it, and the drain fails below the DN of what enters.
 - `dn` alone is not enough: no table turns it into a bore, because makers differ. A bore more than 8 %
   above `dn` is refused, as it is most likely an outside diameter, such as 110 mm for DN 100. Published
-  bores reach 6.8 % above ([ACO][aco], DN 80 with 85.4 mm). This does not find every such mistake: 160 mm
-  for DN 150 is 6.7 % above and is accepted.
+  bores reach 6.8 % above ([ACO][aco], DN 80 with 85.4 mm). This does not find every such mistake: 75 mm
+  for DN 70 is 7.1 % above, 160 mm for DN 150 is 6.7 % above, and 90 mm for DN 90 and 125 mm for DN 125 are
+  equal to it. All four are accepted.
 - `checkBuildingDrain` refuses a roughness below 0.2 mm, because it is that of a new pipe. In NBS Monograph
-  86 the new pipes are at 0.18 mm or less and the old ones at 0.67 mm or more. `partFullFlow` accepts it, as
-  the comparison with those measurements needs it.
+  86 the averages for each drain are at 0.18 mm or less in new pipes and at 0.67 mm or more in old ones.
+  Single values reach 0.23 mm in a new pipe and 0.49 mm in an old one. `partFullFlow` accepts it, as the
+  comparison with those measurements needs it.
 - A gradient above 20 % is refused. It is most likely 1:80 given as 80.
 - The flow is `max(K·√ΣDU, largest DU) + Σ continuous + Σ pumped`, with everything upstream. The discharge
   units are added before the root, so diversity is applied once and not for each stack. Geberit takes
@@ -104,7 +115,8 @@ that are left out.
 
 Three more sources check the shape without a table. The largest flow lies near 0.94 in the
 [Manchester notes][manchester] and near 0.95 in [NPTEL, module 7, lecture 8][nptel]. The
-[TU Delft slides][delft] have the same speed at half and at full filling, and half the flow.
+[TU Delft slides][delft] have the same speed at half and at full filling, and half the flow. They put the
+largest flow at 85 %, which is not what this formula gives and not what the other two have.
 
 Tests without a published value: a full section agrees with `headLoss`; capacity rises with bore, gradient
 and filling and falls with roughness; the filling found for a flow gives that flow back.
@@ -131,8 +143,8 @@ comes from the same measurements. No open table of measured depths in partly fil
 - Manholes, bends, junctions, and the hydraulic jump at the foot of a stack.
 - The wave of a flush, its attenuation along the drain, and the transport of solids. The speed is a stated
   limit, not a proof of self-cleaning.
-- Ventilation of the drain, and drains that are not round.
-- The least DN for a WC that is listed in the `fixtures` of the drain itself. Declare that WC as a branch.
+- Ventilation of the drain (section 2), and drains that are not round.
+- A lifting plant or continuous flow with no appliance upstream, which is refused ([#8][plant]).
 - The choice of a filling, a roughness, a speed or a gradient. These come from the code that applies.
 
 [api]: ../README.md#building-drain--checkbuildingdrain
@@ -144,6 +156,7 @@ comes from the same measurements. No open table of measured depths in partly fil
 [manchester]: https://web.archive.org/web/2023/https://personalpages.manchester.ac.uk/staff/david.d.apsley/lectures/hydraulics2/t2.pdf
 [nbs]: https://nvlpubs.nist.gov/nistpubs/Legacy/MONO/nbsmonograph86.pdf
 [nptel]: https://archive.nptel.ac.in/content/storage2/courses/105105048/M7L8.pdf
+[plant]: https://github.com/aich-live/aich-plumb/issues/8
 [processes]: https://www.mdpi.com/2227-9717/13/4/1089
 [swaffield]: https://nvlpubs.nist.gov/nistpubs/jres/088/jresv88n6p389_A1b.pdf
 [viscosity]: https://srd.nist.gov/jpcrdreprint/1.555581.pdf

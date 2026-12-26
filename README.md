@@ -269,14 +269,15 @@ A Reynolds number below 4000 throws, as do a roughness above 5 mm or from 5 % of
 Read the two paragraphs in bold under `partFullFlow` first. They hold for every result of this check.
 
 A `BuildingDrain` (kind `building drain`) takes the values of `partFullFlow`, tree fields and `dn`. Its
-`filling` is the highest one allowed. State each of these as well, because none has a default:
+`filling` is the highest one allowed. State each of these as well, because none has a default. Only
+`maxSpeedMs` can be left out:
 
 | Field | Unit | Meaning |
 | --- | --- | --- |
 | continuousLs, pumpedLs | L/s | Flow without interruption, or from a pump, that enters at this pipe. 0 if none |
 | minSpeedMs | m/s | Least speed. 0 if there is no limit |
 | minSpeedAt | — | `"filling"` compares the speed at the stated filling, `"flow"` the speed at the design flow |
-| maxSpeedMs | m/s | Highest speed, compared with the higher of the two |
+| maxSpeedMs | m/s | Highest speed, compared with the higher of the two. Left out if there is no limit |
 | minGradientPct | % | Least gradient. 0 if there is no limit |
 
 The two speeds differ. In a bore of 152 mm at 1 %, 2 L/s runs at 0.63 m/s, and the half full pipe at 0.94 m/s.
@@ -295,12 +296,20 @@ stack or branch that enters a building drain), `governing` and `pass` over both.
   can fail there although a lower depth would carry it.
 - `filling` and `speedMs` are null if the flow does not fit with a free surface.
 - `outside formula range` with `pass: null` marks a Reynolds number below 4000.
-- A roughness below 0.2 mm throws. In [NBS Monograph 86][nbs], Table 4, new pipes measured at most 0.18 mm
-  and cast iron from before 1939 at least 0.67 mm.
+- `notChecked` lists the limits that are not set: `highest speed`, and with a stated 0 `least speed` or
+  `least gradient`. Without a highest speed `speedRatio` and `limits.maxSpeedMs` are null.
+- A roughness below 0.2 mm throws. In [NBS Monograph 86][nbs], Table 4, the averages for each drain are at
+  most 0.18 mm in new pipes and at least 0.67 mm in cast iron from before 1939. Single values reach 0.23 mm
+  in a new pipe and 0.49 mm in an old one.
 - A bore more than 8 % above `dn` throws, as it is most likely the outside diameter. This finds 110 mm for
-  DN 100. It does not find 160 mm for DN 150.
+  DN 100. It does not find 75 mm for DN 70, 90 mm for DN 90, 125 mm for DN 125 or 160 mm for DN 150.
+- A WC in the `fixtures` of a drain throws. Declare it as a branch, so that `checkDrain` checks its least DN.
+  The drain then fails if its own DN is smaller.
 - System IV waste and soil stacks stay separate and may enter the same building drain.
 - A drain with continuous or pumped flow alone throws, because each end of the tree needs an appliance.
+  A lifting plant alone cannot be stated yet ([#8](https://github.com/aich-live/aich-plumb/issues/8)).
+- Vents of the drain are not checked. A drain without a stack, as in a house of one storey, needs one of at
+  least DN 70 through the roof by [Geberit 2022][geberit], p. 39.
 <!-- #endregion api -->
 ## Worked examples
 <!-- #region worked -->
