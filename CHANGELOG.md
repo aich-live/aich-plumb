@@ -13,6 +13,8 @@
   mixed outlet once gives too little flow for the pipe before the heater with EN loading units.
 - Documented that the branch tables do not hold for a drain behind a stack, and that `stackVentDn` is
   the real DN of the ventilating pipe.
+- Not covered: the vents of a building drain, and a drain with pumped or continuous flow alone
+  ([#8](https://github.com/aich-live/aich-plumb/issues/8)).
 - Results of the functions from 0.2.1 are unchanged.
 
 ## 0.2.1 (2026-12-20)
