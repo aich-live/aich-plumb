@@ -22,8 +22,8 @@ export interface BuildingDrain extends DrainSection, Tree<BuildingDrain | Drain,
   /** 0 states that there is no limit. */
   minSpeedMs: number;
   minSpeedAt: SpeedAt;
-  /** Left out if there is no limit. */
-  maxSpeedMs?: number;
+  /** `null` states that there is no limit. */
+  maxSpeedMs: number | null;
   /** 0 states that there is no limit. */
   minGradientPct: number;
 }
@@ -31,8 +31,8 @@ export interface BuildingDrain extends DrainSection, Tree<BuildingDrain | Drain,
 export type Reason = "capacity" | "speed below minimum" | "speed above maximum" | "gradient below minimum"
   | "DN below a pipe that enters" | "outside formula range";
 
-/** A limit that the caller has not set. */
-export type NotChecked = "least speed" | "highest speed" | "least gradient";
+/** A limit for which the caller has stated that there is none. */
+export type LimitNotSet = "least speed" | "highest speed" | "least gradient";
 
 interface Load {
   totalDu: number;
@@ -63,8 +63,8 @@ function checkInputs(pipe: BuildingDrain) {
   stated(pipe.minSpeedMs, "minSpeedMs");
   stated(pipe.minGradientPct, "minGradientPct");
   const { maxSpeedMs } = pipe;
-  if (maxSpeedMs !== undefined && (!Number.isFinite(maxSpeedMs) || maxSpeedMs <= 0)) {
-    throw new RangeError("Expected maxSpeedMs above 0 in m/s. If there is no limit, leave it out");
+  if (maxSpeedMs !== null && (!Number.isFinite(maxSpeedMs) || maxSpeedMs <= 0)) {
+    throw new RangeError("Expected maxSpeedMs above 0 in m/s, or null if there is no limit");
   }
   if (pipe.minSpeedAt !== "filling" && pipe.minSpeedAt !== "flow") {
     throw new RangeError('Expected minSpeedAt "filling" or "flow"');
@@ -96,9 +96,9 @@ function hydraulics(pipe: BuildingDrain, flowLs: number) {
 }
 
 function unset(pipe: BuildingDrain) {
-  const names: NotChecked[] = [];
+  const names: LimitNotSet[] = [];
   if (pipe.minSpeedMs === 0) names.push("least speed");
-  if (pipe.maxSpeedMs === undefined) names.push("highest speed");
+  if (pipe.maxSpeedMs === null) names.push("highest speed");
   if (pipe.minGradientPct === 0) names.push("least gradient");
   return names;
 }
@@ -112,7 +112,7 @@ function evaluate(pipe: BuildingDrain, load: Load, entering: readonly Load[], k:
   const speedAtFillingMs = design?.speedMs ?? null;
   const compared = pipe.minSpeedAt === "flow" ? speedMs : speedAtFillingMs;
   const utilization = design ? flowLs / design.capacityLs : 0;
-  const speedRatio = pipe.maxSpeedMs === undefined ? null
+  const speedRatio = pipe.maxSpeedMs === null ? null
     : Math.max(speedAtFillingMs ?? 0, speedMs ?? 0) / pipe.maxSpeedMs;
   const reasons: Reason[] = [];
   if (!known) reasons.push("outside formula range");
@@ -124,11 +124,11 @@ function evaluate(pipe: BuildingDrain, load: Load, entering: readonly Load[], k:
   const failed = reasons.some(reason => reason !== "outside formula range");
   const pass = failed ? false : known ? true : null;
   const { dn, diameterMm, gradientPct, roughnessMm, viscosityM2s, filling, minSpeedMs, minSpeedAt,
-    maxSpeedMs = null, minGradientPct } = pipe;
+    maxSpeedMs, minGradientPct } = pipe;
   return { path, dn, diameterMm, gradientPct, roughnessMm, viscosityM2s,
     limits: { filling, minSpeedMs, minSpeedAt, maxSpeedMs, minGradientPct },
     totalDu, qwwLs, continuousLs, pumpedLs, flowLs, capacityLs: design?.capacityLs ?? null, utilization,
-    filling: depth, speedMs, speedAtFillingMs, speedRatio, reasons, notChecked: unset(pipe), pass,
+    filling: depth, speedMs, speedAtFillingMs, speedRatio, reasons, limitsNotSet: unset(pipe), pass,
     status: pass === null ? "outside formula range" : pass ? "pass" : "fail" };
 }
 
@@ -137,6 +137,8 @@ function evaluate(pipe: BuildingDrain, load: Load, entering: readonly Load[], k:
  * roughness of a drain in use, such as 1.0 mm (Geberit 2022, table 15), and not of a new pipe. The formula
  * comes from full pipes, and two sources speak against it in partly filled ones: the Hydraulics 2 notes of
  * the University of Manchester, section 2.3, and Koutsospyrou et al., Processes 13 (2025) 1089.
+ * `limitsNotSet` in a row names the limits that the caller has switched off. The vents of the drain are never
+ * checked, whatever it holds.
  */
 export function checkBuildingDrain(root: BuildingDrain, system: System, k: number) {
   if (root.kind !== "building drain") throw new RangeError('Expected a root of kind "building drain"');

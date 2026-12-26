@@ -69,9 +69,9 @@ comparisons below use it unless they say otherwise.
 `partFullFlow` gives the capacity of one pipe. `checkBuildingDrain` checks a tree of building drains and the
 stacks and branches that enter them. The [README][api] lists every field. These are the reasons behind it:
 
-- Every input is required, but for `maxSpeedMs`, because some codes have no highest speed. The result then
-  lists `highest speed` in `notChecked`, as it lists a least speed or gradient of 0. Nothing that makes a
-  pass easier is assumed.
+- Every input is required, and a missing one is refused. Some codes have no highest speed. A `maxSpeedMs` of
+  `null` states that, as a 0 does for the least speed and gradient, and the result names each of them in
+  `limitsNotSet`. Nothing that makes a pass easier is assumed.
 - A WC in the `fixtures` of the drain itself is refused. As a branch it gets the least DN that `checkDrain`
   has for it, and the drain fails below the DN of what enters.
 - `dn` alone is not enough: no table turns it into a bore, because makers differ. A bore more than 8 %

@@ -99,16 +99,19 @@ test("the higher of the two speeds has to stay below the maximum", () => {
 });
 
 test("a limit that is not stated is named, and the others still decide", () => {
-  assert.deepEqual(only({}).notChecked, []);
-  const steep = only({ gradientPct: 15, maxSpeedMs: undefined });
+  assert.deepEqual(only({}).limitsNotSet, []);
+  const steep = only({ gradientPct: 15, maxSpeedMs: null });
   assert.ok(steep.speedAtFillingMs > 2.5);
-  assert.deepEqual([steep.pass, steep.notChecked], [true, ["highest speed"]]);
+  assert.deepEqual([steep.pass, steep.limitsNotSet], [true, ["highest speed"]]);
   assert.deepEqual([steep.speedRatio, steep.limits.maxSpeedMs], [null, null]);
-  const { maxSpeedMs, ...without } = drain("main", [flat("a")], { minSpeedMs: 0, minGradientPct: 0 });
-  const result = check(without);
-  assert.deepEqual(result.rows[0].notChecked, ["least speed", "highest speed", "least gradient"]);
-  assert.ok(result.governing.pass);
-  assert.deepEqual(only({ pumpedLs: 5, maxSpeedMs: undefined }).reasons, ["capacity"]);
+  const none = only({ minSpeedMs: 0, maxSpeedMs: null, minGradientPct: 0 });
+  assert.deepEqual([none.pass, none.limitsNotSet], [true, ["least speed", "highest speed", "least gradient"]]);
+  assert.deepEqual(only({ pumpedLs: 5, maxSpeedMs: null }).reasons, ["capacity"]);
+});
+
+test("a mistyped highest speed is refused and does not switch the limit off", () => {
+  const { maxSpeedMs, ...rest } = drain("main", [flat("a")], { gradientPct: 15 });
+  assert.throws(() => check({ ...rest, maxSpeedMS: maxSpeedMs }), /maxSpeedMs above 0 in m\/s, or null/);
 });
 
 test("gradient below the stated minimum, and a drain narrower than what enters it", () => {
@@ -169,9 +172,9 @@ for (const [name, change, message] of [
   ["a negative pumped flow", { pumpedLs: -1 }, /pumpedLs/],
   ["no least speed", { minSpeedMs: undefined }, /minSpeedMs/],
   ["no place for the least speed", { minSpeedAt: undefined }, /minSpeedAt/],
-  ["a highest speed of 0", { maxSpeedMs: 0 }, /maxSpeedMs.*leave it out/],
-  ["an endless highest speed", { maxSpeedMs: Infinity }, /maxSpeedMs.*leave it out/],
-  ["a highest speed of null", { maxSpeedMs: null }, /maxSpeedMs.*leave it out/],
+  ["no highest speed", { maxSpeedMs: undefined }, /maxSpeedMs.*null/],
+  ["a highest speed of 0", { maxSpeedMs: 0 }, /maxSpeedMs.*null/],
+  ["an endless highest speed", { maxSpeedMs: Infinity }, /maxSpeedMs.*null/],
   ["no least gradient", { minGradientPct: undefined }, /minGradientPct/],
   ["another kind", { kind: "drain" }, /kind/],
   ["an ID that a stack has", { id: "a" }, /repeated pipe ID/],

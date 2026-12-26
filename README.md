@@ -18,7 +18,6 @@ Calculate residential water demand, pipe pressure losses and sanitary drain capa
 - Find the tap with the least pressure to spare, even when other taps have lower pressure.
 - Separate fitting losses from pipe friction with Darcy–Weisbach or Hazen–Williams.
 - Check drain bends, fall and vent sizes as well as flow capacity (EN 12056-2 §§6.2–6.5).
-
 - Check the drain that collects the stacks at a stated filling, gradient and speed.
 
 Branch and stack checks do not predict water depth in partly filled pipes.
@@ -269,15 +268,15 @@ A Reynolds number below 4000 throws, as do a roughness above 5 mm or from 5 % of
 Read the two paragraphs in bold under `partFullFlow` first. They hold for every result of this check.
 
 A `BuildingDrain` (kind `building drain`) takes the values of `partFullFlow`, tree fields and `dn`. Its
-`filling` is the highest one allowed. State each of these as well, because none has a default. Only
-`maxSpeedMs` can be left out:
+`filling` is the highest one allowed. State each of these as well, because none has a default. A missing one
+throws:
 
 | Field | Unit | Meaning |
 | --- | --- | --- |
 | continuousLs, pumpedLs | L/s | Flow without interruption, or from a pump, that enters at this pipe. 0 if none |
 | minSpeedMs | m/s | Least speed. 0 if there is no limit |
 | minSpeedAt | — | `"filling"` compares the speed at the stated filling, `"flow"` the speed at the design flow |
-| maxSpeedMs | m/s | Highest speed, compared with the higher of the two. Left out if there is no limit |
+| maxSpeedMs | m/s | Highest speed, compared with the higher of the two. `null` if there is no limit |
 | minGradientPct | % | Least gradient. 0 if there is no limit |
 
 The two speeds differ. In a bore of 152 mm at 1 %, 2 L/s runs at 0.63 m/s, and the half full pipe at 0.94 m/s.
@@ -296,8 +295,9 @@ stack or branch that enters a building drain), `governing` and `pass` over both.
   can fail there although a lower depth would carry it.
 - `filling` and `speedMs` are null if the flow does not fit with a free surface.
 - `outside formula range` with `pass: null` marks a Reynolds number below 4000.
-- `notChecked` lists the limits that are not set: `highest speed`, and with a stated 0 `least speed` or
-  `least gradient`. Without a highest speed `speedRatio` and `limits.maxSpeedMs` are null.
+- `limitsNotSet` lists the limits that you state as none: `highest speed` for a `maxSpeedMs` of null, and
+  `least speed` or `least gradient` for a 0. Without a highest speed `speedRatio` is null. The list does not
+  hold what this check never covers, such as the vents below.
 - A roughness below 0.2 mm throws. In [NBS Monograph 86][nbs], Table 4, the averages for each drain are at
   most 0.18 mm in new pipes and at least 0.67 mm in cast iron from before 1939. Single values reach 0.23 mm
   in a new pipe and 0.49 mm in an old one.
