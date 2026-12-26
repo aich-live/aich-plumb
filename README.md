@@ -297,7 +297,8 @@ stack or branch that enters a building drain), `governing` and `pass` over both.
 - `outside formula range` with `pass: null` marks a Reynolds number below 4000.
 - `limitsNotSet` lists the limits that you state as none: `highest speed` for a `maxSpeedMs` of null, and
   `least speed` or `least gradient` for a 0. Without a highest speed `speedRatio` is null. The list does not
-  hold what this check never covers, such as the vents below.
+  hold what this check never covers, such as the vents below. It belongs to one row, so look at every row and
+  not only at `governing`, and mind that JSON turns `NaN` and `Infinity` into `null`, which here means no limit.
 - A roughness below 0.2 mm throws. In [NBS Monograph 86][nbs], Table 4, the averages for each drain are at
   most 0.18 mm in new pipes and at least 0.67 mm in cast iron from before 1939. Single values reach 0.23 mm
   in a new pipe and 0.49 mm in an old one.

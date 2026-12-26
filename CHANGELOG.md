@@ -5,8 +5,9 @@
 - Added `checkBuildingDrain` for a drain that takes stacks, branches or other drains. It compares the flow, speed
   and gradient with a filling and limits that you state, and the DN with that of each pipe that enters.
 - Added `partFullFlow` for the capacity and speed of a drain at a stated filling.
-- Roughness, filling and the limits have no defaults, and a missing one throws. `maxSpeedMs: null`,
-  `minSpeedMs: 0` and `minGradientPct: 0` state that there is no limit, and `limitsNotSet` names them.
+- In a building drain, roughness, filling and the limits have no defaults, and a missing one throws. There
+  `maxSpeedMs: null`, `minSpeedMs: 0` and `minGradientPct: 0` state that there is no limit, and
+  `limitsNotSet` names them. For branches and stacks a `maxSpeedMs` of null still throws.
 - A WC in the `fixtures` of a building drain throws. Declare it as a branch, so that its least DN is checked.
 - Added the dependency `@stdlib/math-base-special-acos`.
 - Documented which pipe counts the hot side, the cold side and both. The earlier advice to count each
