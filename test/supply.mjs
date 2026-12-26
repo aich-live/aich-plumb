@@ -41,6 +41,18 @@ test("hot and combined fixture weights, tank Hunter curve", () => {
   assert.throws(() => demand({ ...source, side: "hot" }, ["tank"]));
 });
 
+test("README flat, the pipe before the heater counts both sides", () => {
+  const hot = ["shower", "basin", "bath", "sink"];
+  const cold = [...hot, "tank"];
+  for (const [side, outlets, units, flowLs] of [
+    ["hot", hot, 9, "0.525"], ["cold", cold, 10, "0.544"], ["combined", cold, 10, "0.544"],
+    ["cold", [...cold, ...hot], 19, "0.674"],
+  ]) {
+    const load = demand({ model: "en", side }, outlets);
+    assert.deepEqual([load.units, load.flowLs.toFixed(3)], [units, flowLs]);
+  }
+});
+
 test("length increases loss and increasing bore preserves supply passes", () => {
   for (const resistance of [darcy, { method: "hazen", c: 120 }]) {
     for (const lengthM of [1, 10, 30, 100]) {

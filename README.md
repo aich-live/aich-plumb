@@ -146,7 +146,21 @@ Returns `rows` (one `SupplyRow` per pipe with demand, losses, path, bore, pressu
 `Supply` adds tree fields, rise, elevation, positive `maxSpeedMs` and nonnegative `maxLossM` to
 `Pipe`. Each `Tap` pairs an `outlet` with nonnegative `minimumKPa`.
 
-Use one tree per circuit. Count each mixed outlet once on the combined supply.
+Use one tree per circuit and count the connections that each pipe feeds. A flat with a shower,
+a basin, a bath, a sink and a toilet tank gives:
+
+| Pipe | Connections | EN loading units | L/s |
+| --- | --- | --- | --- |
+| Hot, after the heater | Hot | 9 | 0.525 |
+| Cold, after the branch to the heater | Cold | 10 | 0.544 |
+| Before the branch to the heater | Both | 19 | 0.674 |
+
+With `en`, `side: "combined"` does not add the hot side. On a pipe that feeds both, list a mixed
+outlet twice, once for cold and once for hot, as [Tindall and Pendle][both] add them. In a cold tree,
+put the hot outlets on the pipe that ends at the heater. The `combined` weights of `ipc`, `upc` and
+`upcIpc` hold both sides, so list a mixed outlet once. With these, check the pipes after the branch
+in a separate tree, because a tree has one `side`.
+
 Tanks take cold water only. Use density (950–1000 kg/m³) and viscosity (2e-7–2e-6 m²/s)
 at design temperature. Use Hazen C of 60–170 or roughness of 0–5 mm below 5% of bore.
 Model each high point as a pipe end. From source elevation 0 m, each `elevationM` must
@@ -196,8 +210,15 @@ A `Branch` (kind `branch`) has no children and needs `lengthM`, `gradientPct`, `
 with and without secondary ventilation. `branchAir` and `stackAir` multiply Qww for valve airflow.
 
 Declare stacks from the drain toward upstream branches. A branch covers the complete
-trap-to-stack run. Use nominal DN for lookup and bore in mm for velocity. Positive vent
-diameters declare vented branches or secondary ventilation. Stack vents must cover stack DN.
+trap-to-stack run. The branch tables do not hold for a drain behind a stack, which also carries
+the discharge of that stack. No table here covers it, and `checkDrain` cannot recognize one that is
+declared as a `branch`. Use nominal DN for lookup and bore in mm for velocity. Positive vent
+diameters declare vented branches or secondary ventilation.
+
+State `stackVentDn` as the real DN of the ventilating pipe at the top of the stack, and 0 where
+there is none. A stack fails with a vent below its own DN. Do not fill in the stack DN for a vent
+that nobody stated: the check would then pass a stack without one.
+
 `dropM` covers steep drops, excluding the ordinary gradient. Exclude the connection bend
 from `bends90`. Include all changes in `directionChangeDeg`.
 
@@ -263,6 +284,7 @@ trees, invalid inputs, published examples and all three printed outputs.
 <!-- #region limits -->
 Use intermittent residential loads. US fixture weights and the System III vent minimum
 need independent confirmation. No flush valves, pumped drainage or partial-flow depths.
+No drains behind a stack.
 
 System III covers selected single-appliance branches (Tables 6 and 9, minimum 1.8%,
 DN 40 basins and DN 100 swept WC connections). WC loads use the upper range.
@@ -291,6 +313,7 @@ The @stdlib numerical dependencies use Apache-2.0. See NOTICE and the bundled li
 [hunter]: https://www.csu.org/hubfs/39606065/Document%20Library/CommercialWaterMeterSizing.pdf#page=5
 [curve]: https://researchportal.northumbria.ac.uk/ws/files/2986026/JT_JP_Oversizing_DCWS_CIBSE_ref_no_63.pdf#page=7
 
+[both]: https://researchportal.northumbria.ac.uk/ws/files/2986026/JT_JP_Oversizing_DCWS_CIBSE_ref_no_63.pdf#page=10
 [vent]: https://assets.publishing.service.gov.uk/media/5a80cf9ded915d74e33fc8ae/BR_PDF_AD_H_2015.pdf#page=12
 [chart]: https://iapmo.org/media/2jidam5p/2018-upc-errata-3rd-print.pdf
 [worksheet]: https://www.phoenix.gov/content/dam/phoenix/pddsite/documents/trt/external/dsd_trt_pdf_00529.pdf
