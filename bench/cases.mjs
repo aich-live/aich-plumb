@@ -67,12 +67,11 @@ export default [
     run: ({ checkDrain, k, stack }) => checkDrain(stack, 'I', k)
   },
   {
-    // Release 0.2.1 has no such check, so there is no time to compare with until the next release.
     name: 'check a building drain',
     size: 16,
-    limits: { release: Infinity },
+    since: '0.3.0',
     prepare: ({ checkBuildingDrain, frequency }, size) => ({ checkBuildingDrain, k: frequency.intermittent,
       drain: main(size) }),
-    run: ({ checkBuildingDrain, k, drain }) => checkBuildingDrain?.(drain, 'I', k)
+    run: ({ checkBuildingDrain, k, drain }) => checkBuildingDrain(drain, 'I', k)
   }
 ]
