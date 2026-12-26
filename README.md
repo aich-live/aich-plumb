@@ -266,6 +266,8 @@ A Reynolds number below 4000 throws, as do a roughness above 5 mm or from 5 % of
 | system | — | I, II, III or IV |
 | k | — | Usage factor from frequency |
 
+Read the two paragraphs in bold under `partFullFlow` first. They hold for every result of this check.
+
 A `BuildingDrain` (kind `building drain`) takes the values of `partFullFlow`, tree fields and `dn`. Its
 `filling` is the highest one allowed. State each of these as well, because none has a default:
 

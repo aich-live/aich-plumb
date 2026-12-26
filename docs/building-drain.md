@@ -94,7 +94,7 @@ tolerances are not blind. The trial column covers all values of the source and n
 
 | Source | Picked | Accepted | Trial with every value |
 |---|---|---|---|
-| [Geberit 2022][geberit], tables 15 to 30, stated roughness 1.0 mm | 64 flows and 12 speeds: 31 bores from 26 to 295 mm, 0.5 to 5 %, filling 0.5 and 0.7 | half of the last printed digit + 0.07 % | 1,280 values: + 0.07 % at most |
+| [Geberit 2022][geberit], tables 15 to 30, stated roughness 1.0 mm | 64 flows and 12 speeds: 31 bores from 26 to 295 mm, 0.5 to 5 %, filling 0.5 and 0.7 | half of the last printed digit + 0.07 % | 1,278 of 1,280 values: + 0.07 % at most, and two left out |
 | [Düker 2011][dueker], p. 74, roughness not stated, compared at 1.0 mm | 24 flows: eight bores from 51 to 314 mm, 0.6 to 3 %, filling 0.5, 0.7 and 1.0 | half of the last printed digit + 0.4 % | 432 flows: + 0.40 % at most, and one left out |
 | [NBS Monograph 86][nbs], Table 4, measured, drains just full, average roughness of each drain, 1.0e-6 m²/s | all 14 flows that the source does not mark as estimated, bores 74 to 165 mm | 5 % | −3.2 to +1.8 % |
 | [Approved Document H][adh], Table 6, filling 0.75, roughness not stated, compared at 0.6 mm | 4 of 5 flows, bores 75 and 100 mm | 6 % | −5.2 to +1.8 % |
@@ -110,6 +110,8 @@ Tests without a published value: a full section agrees with `headLoss`; capacity
 and filling and falls with roughness; the filling found for a flow gives that flow back.
 
 **Left out.** A value is left out only for a reason that is named here.
+- Geberit, 26 mm at 0.5 % and filling 0.5, flow and speed: the Reynolds number is below 4000, and the library
+  gives no answer there.
 - Düker, 51 mm at 1.3 % and filling 0.7, prints 0.8 l/s. The calculation gives 0.88. It is taken for a
   misprint of 0.9: the same column prints 1.0 at 1.6 %, so at least 0.95, and the flow grows with the root
   of the gradient, so at least 0.85 at 1.3 %.
