@@ -22,7 +22,7 @@ test("one stack: flow, capacity, filling and both speeds", () => {
   assert.equal(row.flowLs, 2);
   assert.ok(Math.abs(row.capacityLs - 2.86) < 0.005, `${row.capacityLs}`);
   assert.equal(row.utilization, 2 / row.capacityLs);
-  assert.ok(Math.abs(row.filling - 0.406) < 0.001, `${row.filling}`);
+  assert.ok(Math.abs(row.filling - 0.4086) < 0.0001, `${row.filling}`);
   assert.ok(Math.abs(row.speedMs - 0.65) < 0.005, `${row.speedMs}`);
   assert.ok(Math.abs(row.speedAtFillingMs - 0.71) < 0.005, `${row.speedAtFillingMs}`);
   assert.deepEqual([row.status, row.pass, row.reasons, row.path], ["pass", true, [], ["main"]]);

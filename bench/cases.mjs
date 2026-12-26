@@ -35,6 +35,21 @@ function drains(size) {
     secondaryDn: 0, stackVentDn: 150 }
 }
 
+const stated = { roughnessMm: 1, viscosityM2s: 1.307e-6, filling: 0.5, continuousLs: 0, pumpedLs: 0, minSpeedMs: 0.5,
+  minSpeedAt: 'flow', maxSpeedMs: 2.5, minGradientPct: 0.5 }
+
+/** One stack for each dwelling enters a drain that runs on from stack to stack. */
+function main(size) {
+  let upstream = []
+  for (let at = 0; at < size; at++) {
+    const stack = { id: `stack ${at}`, kind: 'stack', fixtures: appliances, children: [], dn: 100, diameterMm: 101,
+      maxSpeedMs: 3, swept: true, secondaryDn: 0, stackVentDn: 100 }
+    upstream = [{ ...stated, id: `drain ${at}`, kind: 'building drain', dn: 150, diameterMm: 148, gradientPct: 1,
+      fixtures: [], children: [stack, ...upstream] }]
+  }
+  return upstream[0]
+}
+
 export default [
   {
     // The whole network is solved again after every moved fixture or changed bore.
@@ -50,5 +65,14 @@ export default [
     size: 4,
     prepare: ({ checkDrain, frequency }, size) => ({ checkDrain, k: frequency.intermittent, stack: drains(size) }),
     run: ({ checkDrain, k, stack }) => checkDrain(stack, 'I', k)
+  },
+  {
+    // Release 0.2.1 has no such check, so there is no time to compare with until the next release.
+    name: 'check a building drain',
+    size: 16,
+    limits: { release: Infinity },
+    prepare: ({ checkBuildingDrain, frequency }, size) => ({ checkBuildingDrain, k: frequency.intermittent,
+      drain: main(size) }),
+    run: ({ checkBuildingDrain, k, drain }) => checkBuildingDrain?.(drain, 'I', k)
   }
 ]

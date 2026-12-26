@@ -19,7 +19,9 @@ Calculate residential water demand, pipe pressure losses and sanitary drain capa
 - Separate fitting losses from pipe friction with Darcy–Weisbach or Hazen–Williams.
 - Check drain bends, fall and vent sizes as well as flow capacity (EN 12056-2 §§6.2–6.5).
 
-Drain checks do not predict water depth in partly filled pipes.
+- Check the drain that collects the stacks at a stated filling, gradient and speed.
+
+Branch and stack checks do not predict water depth in partly filled pipes.
 <!-- #endregion why -->
 ## Performance
 <!-- #region performance -->
@@ -188,7 +190,8 @@ three sizes. In System III, `waste` and `checkDrain` throw a `RangeError` for an
 
 Table 3 permits K of 0.5, 0.7, 1 or 1.2. Qww = K √ΣDU.
 Capacity checks use the larger of Qww and the largest appliance discharge.
-No pumped or continuous inputs are included. Valve airflow uses Qww as Qtot.
+No pumped or continuous inputs are included here. `checkBuildingDrain` adds them. Valve airflow uses Qww
+as Qtot.
 ### Drain network · checkDrain
     checkDrain(root: Drain, system: System, k: number)
 
@@ -211,8 +214,8 @@ with and without secondary ventilation. `branchAir` and `stackAir` multiply Qww 
 
 Declare stacks from the drain toward upstream branches. A branch covers the complete
 trap-to-stack run. The branch tables do not hold for a drain behind a stack, which also carries
-the discharge of that stack. No table here covers it, and `checkDrain` cannot recognize one that is
-declared as a `branch`. Use nominal DN for lookup and bore in mm for velocity. Positive vent
+the discharge of that stack. `checkDrain` cannot recognize one that is declared as a `branch`. Use
+`checkBuildingDrain` for it. Use nominal DN for lookup and bore in mm for velocity. Positive vent
 diameters declare vented branches or secondary ventilation.
 
 State `stackVentDn` as the real DN of the ventilating pipe at the top of the stack, and 0 where
@@ -229,6 +232,70 @@ Unlisted System II DN 100 WC branches and oversized System III branches return
 Failures govern over unknowns, then passes. Ties use the larger capacity or velocity ratio.
 Velocity is a full-area equivalent Q/A. Gravity head loss is null because the tables do
 not solve water depth or energy grade. These checks do not model partly filled flow.
+### Partly filled drain · partFullFlow
+    partFullFlow(section: DrainSection)
+
+| Parameter | Unit | Meaning |
+| --- | --- | --- |
+| diameterMm | mm | Inside diameter |
+| gradientPct | % | Fall, above 0 and up to 20. 1:80 is 1.25 |
+| roughnessMm | mm | Roughness of a drain in use, not of a new pipe |
+| viscosityM2s | m²/s | 1.307e-6 at [10 °C][water] |
+| filling | — | Water depth over bore, above 0 and up to 1 |
+
+Returns `capacityLs`, `speedMs`, `hydraulicRadiusMm` and `reynolds` for steady, uniform flow at that filling.
+Every value is required.
+
+**State the roughness of a drain in use.** [Geberit][geberit] calculates its tables with 1.0 mm. Do not
+take it from `materials`, which describes new pipes: with 0.003 mm a DN 100 drain seems to carry 43 % more.
+
+**Two sources speak against the formula.** It is Colebrook–White with four times the hydraulic radius in
+place of the bore, and it comes from full pipes. The [University of Manchester notes][manchester], section
+2.3, call that unsatisfactory for open conduits. [Koutsospyrou et al. (2025)][processes] could match 175
+measured flows in PVC drains only with at least ten times the usual roughness of PVC.
+[Swaffield and Bridge (1983)][swaffield] prefer it to Manning's formula for bores below about 1 m.
+[Method and test set][method] has the equations and the comparison.
+
+A Reynolds number below 4000 throws, as do a roughness above 5 mm or from 5 % of the bore.
+### Building drain · checkBuildingDrain
+    checkBuildingDrain(root: BuildingDrain, system: System, k: number)
+
+| Parameter | Unit | Meaning |
+| --- | --- | --- |
+| root | mixed | Drain with the stacks, branches and drains that enter it |
+| system | — | I, II, III or IV |
+| k | — | Usage factor from frequency |
+
+A `BuildingDrain` (kind `building drain`) takes the values of `partFullFlow`, tree fields and `dn`. Its
+`filling` is the highest one allowed. State each of these as well, because none has a default:
+
+| Field | Unit | Meaning |
+| --- | --- | --- |
+| continuousLs, pumpedLs | L/s | Flow without interruption, or from a pump, that enters at this pipe. 0 if none |
+| minSpeedMs | m/s | Least speed. 0 if there is no limit |
+| minSpeedAt | — | `"filling"` compares the speed at the stated filling, `"flow"` the speed at the design flow |
+| maxSpeedMs | m/s | Highest speed, compared with the higher of the two |
+| minGradientPct | % | Least gradient. 0 if there is no limit |
+
+The two speeds differ. In a bore of 152 mm at 1 %, 2 L/s runs at 0.63 m/s, and the half full pipe at 0.94 m/s.
+
+The design flow is the larger of K √ΣDU and the largest appliance, plus all continuous and pumped flow.
+Discharge units of everything upstream are added before the root, so diversity applies once.
+
+Returns `rows` (one for each building drain, upstream first), `stacks` (the `checkDrain` result of each
+stack or branch that enters a building drain), `governing` and `pass` over both. A row has the loads,
+`capacityLs`, `utilization`, `filling` and `speedMs` at the design flow, `speedAtFillingMs`, the stated
+`limits`, `reasons`, `status` and `pass`.
+
+- `reasons` lists what fails: `capacity`, `speed below minimum`, `speed above maximum`,
+  `gradient below minimum` or `DN below a pipe that enters`.
+- `filling` and `speedMs` are null if the flow does not fit with a free surface.
+- `outside formula range` with `pass: null` marks a Reynolds number below 4000.
+- A roughness below 0.2 mm throws. In [NBS Monograph 86][nbs], Table 4, new pipes measured at most 0.18 mm
+  and cast iron from before 1939 at least 0.67 mm.
+- A bore more than 8 % above `dn` throws, as it is most likely the outside diameter. This finds 110 mm for
+  DN 100. It does not find 160 mm for DN 150.
+- System IV waste and soil stacks stay separate and may enter the same building drain.
 <!-- #endregion api -->
 ## Worked examples
 <!-- #region worked -->
@@ -265,11 +332,37 @@ console.log(row.flowLs, "L/s", "DN", row.selectedDn, row.status);
 ```text
 0.8 L/s DN 50 pass
 ```
+### Building drain
+Two stacks enter a DN 100 drain at 1 %. The filling, roughness and least speed are those that
+[Geberit][geberit] gives on pages 39 and 40 for a drain inside a building in Germany. Take yours from the
+code that applies.
+
+```js
+import { checkBuildingDrain, frequency } from "aich-plumb";
+const stack = (id, fixtures) => ({
+  kind: "stack", id, dn: 100, diameterMm: 101, maxSpeedMs: 3,
+  swept: true, stackVentDn: 100, secondaryDn: 0, fixtures, children: [],
+});
+const main = {
+  kind: "building drain", id: "main", dn: 100, diameterMm: 101, gradientPct: 1,
+  roughnessMm: 1, viscosityM2s: 1.307e-6, filling: 0.5, continuousLs: 0, pumpedLs: 0.3,
+  minSpeedMs: 0.5, minSpeedAt: "flow", maxSpeedMs: 2.5, minGradientPct: 0.5, fixtures: [],
+  children: [stack("bath", ["wc6", "basin", "shower"]), stack("kitchen", ["sink", "dishwasher"])],
+};
+const { rows: [row], pass } = checkBuildingDrain(main, "I", frequency.intermittent);
+console.log(row.flowLs, "of", row.capacityLs.toFixed(2), "L/s");
+console.log(row.filling.toFixed(2), "full,", row.speedMs.toFixed(2), "m/s", pass);
+```
+
+```text
+2.3 of 2.86 L/s
+0.44 full, 0.67 m/s true
+```
 <!-- #endregion worked -->
 ## Validation
 <!-- #region validation -->
 The [test suite](https://github.com/aich-live/aich-plumb/tree/main/test) checks supply and drain
-trees, invalid inputs, published examples and all three printed outputs.
+trees, invalid inputs, published examples and all four printed outputs.
 
 - [UT Austin, Pipes B][ut], examples 10.2 and 10.3, give 9.83 m laminar oil head
   (recomputed in the test; `headLoss` accepts water properties only) and
@@ -279,12 +372,32 @@ trees, invalid inputs, published examples and all three printed outputs.
   and ε/D = 0.004. The chart tolerance is 0.001. Independent Colebrook residual checks
   use 1e-10. Example 17.4 prints 90.3 ft. Recomputing in SI with
   300 US gpm, 1000 ft, 0.3355 ft bore and C = 100 gives 90.4 ft (tolerance 0.1 ft).
+
+`partFullFlow` is compared with 118 published values. [Method and test set][method] says how they were
+picked, and names the values that are left out with the reason.
+
+| Source | Values | Accepted beyond half of the last printed digit |
+| --- | ---: | ---: |
+| [Geberit][geberit], calculated, filling 0.5 and 0.7, stated roughness 1.0 mm | 76 | 0.07 % |
+| [Düker][dueker], calculated, filling 0.5, 0.7 and 1.0, compared at 1.0 mm | 24 | 0.4 % |
+
+| Source | Values | Accepted deviation |
+| --- | ---: | ---: |
+| [NBS Monograph 86][nbs], measured, drains that are just full | 14 | 5 % |
+| [Approved Document H][adh], Table 6, filling 0.75, compared at 0.6 mm | 4 | 6 % |
+
+The makers calculate too, so they confirm the arithmetic and not the flow in a real drain. The measured
+flows are for a full section. No open table of measured depths in partly filled drains was found.
 <!-- #endregion validation -->
 ## Limits
 <!-- #region limits -->
 Use intermittent residential loads. US fixture weights and the System III vent minimum
-need independent confirmation. No flush valves, pumped drainage or partial-flow depths.
-No drains behind a stack.
+need independent confirmation. No flush valves.
+
+`checkDrain` has no pumped or continuous flow and no partial-flow depths. `checkBuildingDrain` covers steady
+flow in a straight, round drain. It does not cover surcharge, backflow, rain in the same pipe, manholes,
+bends, junctions, the wave of a flush or the transport of solids. It does not check ventilation, or the
+least DN for a WC that is listed in its own `fixtures`: declare that WC as a branch.
 
 System III covers selected single-appliance branches (Tables 6 and 9, minimum 1.8%,
 DN 40 basins and DN 100 swept WC connections). WC loads use the upper range.
@@ -315,6 +428,15 @@ The @stdlib numerical dependencies use Apache-2.0. See NOTICE and the bundled li
 
 [both]: https://researchportal.northumbria.ac.uk/ws/files/2986026/JT_JP_Oversizing_DCWS_CIBSE_ref_no_63.pdf#page=10
 [vent]: https://assets.publishing.service.gov.uk/media/5a80cf9ded915d74e33fc8ae/BR_PDF_AD_H_2015.pdf#page=12
+[adh]: https://assets.publishing.service.gov.uk/media/5a80cf9ded915d74e33fc8ae/BR_PDF_AD_H_2015.pdf#page=18
+[dueker]: https://www.tab.de/download/356158/SML.pdf#page=38
+[geberit]: https://www.heinze.de/m2/52/62052/pdf/36/15230736px595x842.pdf#page=39
+[manchester]: https://web.archive.org/web/2023/https://personalpages.manchester.ac.uk/staff/david.d.apsley/lectures/hydraulics2/t2.pdf#page=28
+[method]: https://github.com/aich-live/aich-plumb/blob/main/docs/building-drain.md
+[nbs]: https://nvlpubs.nist.gov/nistpubs/Legacy/MONO/nbsmonograph86.pdf#page=24
+[processes]: https://www.mdpi.com/2227-9717/13/4/1089
+[swaffield]: https://nvlpubs.nist.gov/nistpubs/jres/088/jresv88n6p389_A1b.pdf
+[water]: https://srd.nist.gov/jpcrdreprint/1.555581.pdf#page=5
 [chart]: https://iapmo.org/media/2jidam5p/2018-upc-errata-3rd-print.pdf
 [worksheet]: https://www.phoenix.gov/content/dam/phoenix/pddsite/documents/trt/external/dsd_trt_pdf_00529.pdf
 [pex]: https://www.uponor.com/getmedia/cc801bf5-7a90-426b-a4a9-5811dc4ca101/pex-piping-systems-design-and-installation-manual.pdf?sitename=USA#page=53

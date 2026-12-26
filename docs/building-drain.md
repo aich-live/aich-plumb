@@ -2,7 +2,7 @@
 
 `checkDrain` sizes branches and stacks from tables. A drain that takes a stack, or several branches,
 has no row there. This page fixes how its capacity is calculated, what the caller states, and the
-published values that the calculation is compared with. It was written before the code.
+published values that the calculation is compared with. The formula and the sources were fixed before the code.
 
 ## 1. Formula
 
@@ -32,6 +32,8 @@ for bores below about 1 m. They give the formula above for normal depth.
   PVC. The usual Manning values fitted without that change.
 
 So the roughness must be a value for a drain in use, not for a new pipe. The library has no default for it.
+It matters: with 0.003 mm, a value for new PVC, a bore of 101 mm at 1 % and half filling seems to carry
+4.1 l/s, and with 1.0 mm it carries 2.9 l/s.
 
 **Where the formula ends.** The flow is largest near `y = 0.94` and falls again up to the full section. A
 filling is therefore searched only below 0.93, where each flow has one depth. Below a Reynolds number of
@@ -59,91 +61,66 @@ comparisons below use it unless they say otherwise.
 
 ## 3. Interface
 
-```ts
-interface DrainSection {
-  diameterMm: number;      // inside diameter
-  gradientPct: number;     // > 0
-  roughnessMm: number;     // > 0
-  viscosityM2s: number;    // 2e-7 to 2e-6, as for a supply
-  filling: number;         // highest h/d, > 0 and <= 1
-}
+`partFullFlow` gives the capacity of one pipe. `checkBuildingDrain` checks a tree of building drains and the
+stacks and branches that enter them. The [README][api] lists every field. These are the reasons behind it:
 
-interface BuildingDrain extends DrainSection {
-  kind: "building drain";
-  id: string;
-  dn: number;
-  fixtures: readonly Appliance[];                     // connected to this pipe directly
-  children: readonly (BuildingDrain | Drain)[];       // drains, stacks and branches that enter it
-  continuousLs: number;    // enters here without interruption, 0 if none
-  pumpedLs: number;        // enters here from a pump, 0 if none
-  minSpeedMs: number;      // 0 states that there is no limit
-  minSpeedAt: "filling" | "flow";
-  maxSpeedMs: number;
-  minGradientPct: number;  // 0 states that there is no limit
-}
-
-partFullFlow(section: DrainSection): { capacityLs, speedMs, hydraulicRadiusMm, reynolds }
-checkBuildingDrain(root: BuildingDrain, system: System, k: number): { rows, stacks, governing, pass }
-```
-
-- Every field is required. Nothing that makes a pass easier is assumed.
+- Every input is required. Nothing that makes a pass easier is assumed.
 - `dn` alone is not enough: no table turns it into a bore, because makers differ. A bore more than 8 %
   above `dn` is refused, as it is most likely an outside diameter, such as 110 mm for DN 100. Published
-  bores reach 6.8 % above ([ACO][aco], DN 80 with 85.4 mm). This does not find every such mistake: 160 mm for DN 150 is 6.7 % above.
+  bores reach 6.8 % above ([ACO][aco], DN 80 with 85.4 mm). This does not find every such mistake: 160 mm
+  for DN 150 is 6.7 % above and is accepted.
+- `checkBuildingDrain` refuses a roughness below 0.2 mm, because it is that of a new pipe. In NBS Monograph
+  86 the new pipes are at 0.18 mm or less and the old ones at 0.67 mm or more. `partFullFlow` accepts it, as
+  the comparison with those measurements needs it.
+- A gradient above 20 % is refused. It is most likely 1:80 given as 80.
 - The flow is `max(K·√ΣDU, largest DU) + Σ continuous + Σ pumped`, with everything upstream. The discharge
   units are added before the root, so diversity is applied once and not for each stack. Geberit takes
   the larger of `K·√ΣDU + continuous + pumped` and the largest DU, which is never more than this.
-- `rows` has one row for each building drain: the loads as in `checkDrain`, then `capacityLs`,
-  `utilization`, `filling` and `speedMs` at the design flow, `speedAtFillingMs` at the stated filling, the
-  stated limits, `reasons`, `status` and `pass`.
-- `minSpeedAt` names which of the two speeds has to reach `minSpeedMs`. They differ: 2 l/s in a 152 mm bore
-  at 1 % runs at 0.63 m/s, and at half filling the same pipe runs at 0.94 m/s.
-- `reasons` lists each limit that is not met: capacity, speed, gradient, or a `dn` smaller than a pipe that
-  enters it. `filling` is `null` if the flow has no depth below 0.93.
-- `pass` is `null` with the reason "outside formula range" for a Reynolds number below 4000.
-- `stacks` has the results of `checkDrain` for the stacks and branches that enter, so one call checks the
-  whole tree, and `pass` is true only if all of it passes.
+- `minSpeedAt` names which speed has to reach `minSpeedMs`, that at the design flow or that at the stated
+  filling. They differ: 2 l/s in a 152 mm bore at 1 % runs at 0.63 m/s, and at half filling the same pipe
+  runs at 0.94 m/s. Both are returned. `maxSpeedMs` is compared with the higher of the two.
 - In System IV the waste and soil stacks stay separate trees. They may enter the same building drain.
-- A gradient, roughness or bore of 0 or less, a filling outside 0 to 1, and a repeated `id` throw a
-  `RangeError`, as elsewhere in the library.
+- A Reynolds number below 4000 gives `pass: null`, or an error in `partFullFlow`.
 
 One dependency is added, `@stdlib/math-base-special-acos`, from the same publisher and under the same
-licence as the two that are there. The filling is found with a fixed number of bisections. Loads are added
-up once per pipe, so the time grows with the number of pipes and not with its square.
+licence as the two that are there. The filling is found with 50 bisections. Loads are added up once for each
+pipe, so the time grows with the number of pipes and not with its square.
 
 ## 4. Test set
 
-The sample is chosen by position in each source, not by result. The formula was tried on these sources
-before the tolerances were written, so the tolerances are not blind. The last column gives that trial.
+The values are picked by their position in each source, not by result, and no more than a tenth of any
+maker's table is used. The formula was tried on these sources before the tolerances were written, so the
+tolerances are not blind. The trial column covers all values of the source and not only the picked ones.
 
-| Source | What it shows | Values | Accepted | Trial |
-|---|---|---|---|---|
-| [Geberit 2022][geberit], tables 15 to 18, all six bores (44 to 148 mm), 0.5, 1, 2 and 5 %, filling 0.5 and 0.7, stated roughness 1.0 mm | same result as a maker's own calculation | 48 flows, 48 speeds | half of the last printed digit + 0.1 % | all 1,280 values of tables 15 to 30: + 0.07 % at most |
-| [Düker 2011][dueker], p. 74, all eight bores (51 to 314 mm), 0.5, 1, 2 and 3 %, filling 0.5, 0.7 and 1.0, roughness not stated, compared at 1.0 mm | a third filling and larger bores | 96 flows | half of the last printed digit + 0.5 % | sample: + 0.40 % at most; all 432 flows of the page: one outside, see below |
-| [NBS Monograph 86][nbs], Table 4, drains just full, bores 74 to 165 mm, measured, at the average roughness of each drain and 1.0e-6 m²/s | measured flows, full section only | 14 flows | 5 % | −3.2 to +1.8 % |
-| [Approved Document H][adh], Table 6, filling 0.75, roughness not stated, compared at 0.6 mm | published capacities outside German practice | 5 flows | 6 % for the bores of 75 and 100 mm | −5.2 to +1.8 % |
+| Source | Picked | Accepted | Trial with every value |
+|---|---|---|---|
+| [Geberit 2022][geberit], tables 15 to 30, stated roughness 1.0 mm | 64 flows and 12 speeds: 31 bores from 26 to 295 mm, 0.5 to 5 %, filling 0.5 and 0.7 | half of the last printed digit + 0.07 % | 1,280 values: + 0.07 % at most |
+| [Düker 2011][dueker], p. 74, roughness not stated, compared at 1.0 mm | 24 flows: eight bores from 51 to 314 mm, 0.6 to 3 %, filling 0.5, 0.7 and 1.0 | half of the last printed digit + 0.4 % | 432 flows: + 0.40 % at most, and one left out |
+| [NBS Monograph 86][nbs], Table 4, measured, drains just full, average roughness of each drain, 1.0e-6 m²/s | all 14 flows that the source does not mark as estimated, bores 74 to 165 mm | 5 % | −3.2 to +1.8 % |
+| [Approved Document H][adh], Table 6, filling 0.75, roughness not stated, compared at 0.6 mm | 4 of 5 flows, bores 75 and 100 mm | 6 % | −5.2 to +1.8 % |
+
+The 118 values are in `test/data/part-full.json` with their source, the rule that picked them, and those
+that are left out.
 
 Three more sources check the shape without a table. The largest flow lies near 0.94 in the
 [Manchester notes][manchester] and near 0.95 in [NPTEL, module 7, lecture 8][nptel]. The
 [TU Delft slides][delft] have the same speed at half and at full filling, and half the flow.
 
-Tests without a published value: a full section agrees with `headLoss`; capacity rises with bore and
-gradient and falls with roughness; the filling found for a flow gives that flow back.
+Tests without a published value: a full section agrees with `headLoss`; capacity rises with bore, gradient
+and filling and falls with roughness; the filling found for a flow gives that flow back.
 
-**Outliers.** A value is set aside only for a reason in its source, never for the size of its deviation,
-and each one is named here.
-- NBS marks six flows of two older drains as estimated, and one of the two bores as nominal. They are
-  reported (−5.3 to +2.1 %) and not judged.
+**Left out.** A value is left out only for a reason that is named here.
+- Düker, 51 mm at 1.3 % and filling 0.7, prints 0.8 l/s. The calculation gives 0.88. It is taken for a
+  misprint of 0.9: the same column prints 1.0 at 1.6 %, so at least 0.95, and the flow grows with the root
+  of the gradient, so at least 0.85 at 1.3 %.
 - Approved Document H, 150 mm at 1:150, 15.0 l/s: the calculation gives 13.1 l/s, 13 % less. No single
-  roughness fits this row and the other four. It is reported and not judged.
-- Düker, 51 mm at 1.3 % and filling 0.7, prints 0.8 l/s and the calculation gives 0.88. It is outside the
-  sample.
+  roughness fits this row and the other four.
+- NBS marks six flows of two older drains as estimated, and one of the two bores as nominal. They deviate by
+  −5.3 to +2.1 %.
 
 **What the set does not show.** Geberit and Düker calculate, so they confirm the arithmetic and the German
 practice, not the flow in a real drain. The measured flows are for a full section, and their roughness
 comes from the same measurements. No open table of measured depths in partly filled drains was found.
-
-The 210 judged values stay in the tests with their source. Whole tables are not copied.
 
 ## 5. What it does not do
 
@@ -153,8 +130,10 @@ The 210 judged values stay in the tests with their source. Whole tables are not 
 - The wave of a flush, its attenuation along the drain, and the transport of solids. The speed is a stated
   limit, not a proof of self-cleaning.
 - Ventilation of the drain, and drains that are not round.
+- The least DN for a WC that is listed in the `fixtures` of the drain itself. Declare that WC as a branch.
 - The choice of a filling, a roughness, a speed or a gradient. These come from the code that applies.
 
+[api]: ../README.md#building-drain--checkbuildingdrain
 [aco]: https://www.heinze.de/m2/20/65020/etc/44/48648744.pdf
 [adh]: https://assets.publishing.service.gov.uk/media/5a80cf9ded915d74e33fc8ae/BR_PDF_AD_H_2015.pdf
 [delft]: https://ocw.tudelft.nl/wp-content/uploads/2.5_Hydraulic_design_of_urban_drainage_systems.pdf
