@@ -83,6 +83,14 @@ test("minSpeedAt names the speed that has to reach the minimum", () => {
     minGradientPct: 0.5 });
 });
 
+test("a flow just below the capacity at a filling above 0.93 still has a speed to compare", () => {
+  const section = { diameterMm: 101, gradientPct: 1, roughnessMm: 1, viscosityM2s: 1.307e-6, filling: 0.94 };
+  const pumpedLs = partFullFlow(section).capacityLs * (1 - 1e-9) - 2;
+  const row = only({ filling: 0.94, pumpedLs, minSpeedAt: "flow", minSpeedMs: 2 });
+  assert.equal(row.filling, 0.94);
+  assert.deepEqual(row.reasons, ["speed below minimum"]);
+});
+
 test("the higher of the two speeds has to stay below the maximum", () => {
   const steep = only({ gradientPct: 15 });
   assert.ok(steep.speedMs < 2.5 && steep.speedAtFillingMs > 2.5);
@@ -131,6 +139,9 @@ test("no answer for a flow that is not turbulent", () => {
     minGradientPct: 0, minSpeedMs: 0 })).rows[0];
   assert.deepEqual([thin.status, thin.pass, thin.reasons, thin.filling, thin.speedMs],
     ["outside formula range", null, ["outside formula range"], null, null]);
+  const small = check(drain("main", [], { fixtures: ["basin"], gradientPct: 0.0001, minGradientPct: 0 })).rows[0];
+  assert.deepEqual([small.pass, small.capacityLs, small.speedAtFillingMs, small.reasons],
+    [null, null, null, ["outside formula range"]]);
 });
 
 for (const [name, change, message] of [

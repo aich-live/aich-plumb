@@ -1,10 +1,10 @@
 // Gravity drainage screening under EN 12056-2 clauses 6.2–6.5.
 // Direct branches represent the complete run from traps to a stack.
+import { discharge, isSupportedIII, wasteFlow } from "./discharge.js";
 import { lengthM, positive, velocity } from "./hydraulics.js";
-import { traverse, type Tree } from "./tree.js";
+import { traverse, worst, type Tree } from "./tree.js";
 import {
-  frequency, branches, limits, singleIII, stacks, du, systems, branchAir, stackAir,
-  type System, type Appliance, type Size,
+  branches, limits, singleIII, stacks, branchAir, stackAir, type System, type Appliance, type Size,
 } from "./tables.js";
 
 interface Base extends Tree<Drain, Appliance> {
@@ -36,15 +36,9 @@ export interface Stack extends Base {
 export type Drain = Branch | Stack;
 
 export function waste(system: System, k: number, fixtures: readonly Appliance[]) {
-  const index = systems.indexOf(system);
-  if (index < 0 || !fixtures.length) throw new RangeError("Missing system or fixtures");
-  if (!Object.values(frequency).includes(k)) throw new RangeError("Expected K from Table 3");
-  if (system === "III" && !fixtures.every(isSupportedIII)) {
-    throw new RangeError("Unsupported System III appliance");
-  }
-  const units = fixtures.map(f => positive(du[f]?.[index]!));
+  const units = discharge(system, fixtures);
   const totalDu = positive(units.reduce((a, b) => a + b));
-  const qwwLs = positive(positive(k) * Math.sqrt(totalDu));
+  const qwwLs = wasteFlow(k, totalDu);
   const flowLs = Math.max(qwwLs, ...units);
   return { totalDu, qwwLs, flowLs };
 }
@@ -85,10 +79,6 @@ function branchOptions(pipe: Branch, system: Exclude<System, "III">, toilets: nu
     if (system !== "I") return dn > 80 || (dn === 80 && toilets === 1);
     return dn >= 100 || (dn === 90 && toilets <= 2 && pipe.directionChangeDeg <= 90);
   });
-}
-
-function isSupportedIII(f: Appliance): f is keyof typeof singleIII {
-  return Object.hasOwn(singleIII, f);
 }
 
 function ventSizing(pipe: Branch) {
@@ -168,9 +158,6 @@ export function checkDrain(root: Drain, system: System, k: number) {
     rows.push(evaluate(pipe, fixtures, system, k, path));
     return fixtures;
   });
-  const governing = rows.reduce((a, b) => {
-    if (a.pass !== b.pass) return a.pass === false || b.pass === true ? a : b;
-    return Math.max(a.utilization, a.speedRatio) >= Math.max(b.utilization, b.speedRatio) ? a : b;
-  });
+  const governing = worst(rows);
   return { rows, governing, pass: governing.pass };
 }

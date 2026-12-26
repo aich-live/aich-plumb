@@ -20,3 +20,17 @@ export function traverse<T extends Tree<T, unknown>, R>(
   }
   return visit(root, []);
 }
+
+interface Checked {
+  pass: boolean | null;
+  utilization: number;
+  speedRatio: number;
+}
+
+/** Failures govern over unknowns, then passes. Ties use the larger capacity or velocity ratio. */
+export function worst<R extends Checked>(rows: readonly R[]) {
+  return rows.reduce((a, b) => {
+    if (a.pass !== b.pass) return a.pass === false || b.pass === true ? a : b;
+    return Math.max(a.utilization, a.speedRatio) >= Math.max(b.utilization, b.speedRatio) ? a : b;
+  });
+}

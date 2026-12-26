@@ -6,3 +6,5 @@ export * from "./curve.js";
 export * from "./supply.js";
 export * from "./tables.js";
 export * from "./drain.js";
+export { partFullFlow, type DrainSection } from "./partfull.js";
+export * from "./building.js";
