@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Documented which pipe counts the hot side, the cold side and both. The earlier advice to count each
+  mixed outlet once gives too little flow for the pipe before the heater with EN loading units.
+- Documented that the branch tables do not hold for a drain behind a stack, and that `stackVentDn` is
+  the real DN of the ventilating pipe. Calculations are unchanged.
+
 ## 0.2.1 (2026-12-20)
 
 - Added an API reference, executable examples and an interactive branch sizing calculator.
