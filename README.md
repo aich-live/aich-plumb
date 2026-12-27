@@ -307,8 +307,9 @@ stack or branch that enters a building drain), `governing` and `pass` over both.
 - A WC in the `fixtures` of a drain throws. Declare it as a branch, so that `checkDrain` checks its least DN.
   The drain then fails if its own DN is smaller.
 - System IV waste and soil stacks stay separate and may enter the same building drain.
-- A drain with continuous or pumped flow alone throws, because each end of the tree needs an appliance.
-  A lifting plant alone cannot be stated yet ([#8](https://github.com/aich-live/aich-plumb/issues/8)).
+- A terminal building drain with no appliances needs a positive `continuousLs` or `pumpedLs`.
+  Its discharge units and `qwwLs` are zero. For a lifting plant, check the upstream pipework separately
+  and enter only the pump flow in the receiving drain. The library does not size or verify the pump.
 - Vents of the drain are not checked. A drain without a stack, as in a house of one storey, needs one of at
   least DN 70 through the roof by [Geberit 2022][geberit], p. 39.
 <!-- #endregion api -->

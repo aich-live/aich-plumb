@@ -6,7 +6,7 @@ import { positive } from "./pipe/flow.js";
 import {
   checkSection, fillingFor, flowAt, isTurbulent, roughnessError, type DrainSection,
 } from "./pipe/partfull.js";
-import type { Appliance, System } from "./tables.js";
+import { systems, type Appliance, type System } from "./tables.js";
 import { traverse, worst, type Tree } from "./tree.js";
 
 /** The state in which the speed has to reach the least one. */
@@ -78,7 +78,7 @@ function collect(pipe: BuildingDrain | Drain, children: readonly Load[], system:
   const drain = pipe.kind === "building drain";
   return {
     totalDu: sum("totalDu", units.reduce((a, b) => a + b, 0)),
-    largest: Math.max(...units, ...children.map(child => child.largest)),
+    largest: Math.max(0, ...units, ...children.map(child => child.largest)),
     continuousLs: sum("continuousLs", drain ? pipe.continuousLs : 0),
     pumpedLs: sum("pumpedLs", drain ? pipe.pumpedLs : 0),
     dn: pipe.dn,
@@ -142,6 +142,7 @@ function evaluate(pipe: BuildingDrain, load: Load, entering: readonly Load[], k:
  */
 export function checkBuildingDrain(root: BuildingDrain, system: System, k: number) {
   if (root.kind !== "building drain") throw new RangeError('Expected a root of kind "building drain"');
+  if (!systems.includes(system)) throw new RangeError("Missing system or fixtures");
   const rows: ReturnType<typeof evaluate>[] = [];
   const stacks: ReturnType<typeof checkDrain>[] = [];
   traverse<BuildingDrain | Drain, Load>(root, (pipe, children, path) => {
@@ -154,7 +155,7 @@ export function checkBuildingDrain(root: BuildingDrain, system: System, k: numbe
       rows.push(evaluate(pipe, load, children, k, path));
     }
     return load;
-  }, "Empty terminal pipe. A lifting plant or continuous flow alone cannot be stated yet (aich-live/aich-plumb#8)");
+  }, pipe => pipe.kind === "building drain" && (pipe.pumpedLs > 0 || pipe.continuousLs > 0));
   const governing = worst([...rows, ...stacks.map(stack => stack.governing)]);
   return { rows, stacks, governing, pass: governing.pass };
 }

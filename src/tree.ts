@@ -9,13 +9,15 @@ export interface Tree<T, F> {
 export function traverse<T extends Tree<T, unknown>, R>(
   root: T,
   evaluate: (node: T, children: R[], path: string[]) => R,
-  empty = "Empty terminal pipe",
+  hasFlow?: (pipe: T) => boolean,
 ) {
   const seen = new Set<string>();
   function visit(node: T, parent: string[]): R {
     if (!node.id.trim() || seen.has(node.id)) throw new RangeError("Invalid or repeated pipe ID");
     seen.add(node.id);
-    if (!node.fixtures.length && !node.children.length) throw new RangeError(empty);
+    if (!node.fixtures.length && !node.children.length && !hasFlow?.(node)) {
+      throw new RangeError("Empty terminal pipe");
+    }
     const path = [...parent, node.id];
     return evaluate(node, node.children.map(child => visit(child, path)), path);
   }

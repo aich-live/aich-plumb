@@ -18,5 +18,6 @@ export function discharge(system: System, fixtures: readonly Appliance[]) {
 
 export function wasteFlow(k: number, totalDu: number) {
   if (!Object.values(frequency).includes(k)) throw new RangeError("Expected K from Table 3");
+  if (totalDu === 0) return 0;
   return positive(positive(k) * Math.sqrt(totalDu));
 }

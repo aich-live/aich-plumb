@@ -144,7 +144,8 @@ comes from the same measurements. No open table of measured depths in partly fil
 - The wave of a flush, its attenuation along the drain, and the transport of solids. The speed is a stated
   limit, not a proof of self-cleaning.
 - Ventilation of the drain (section 2), and drains that are not round.
-- A lifting plant or continuous flow with no appliance upstream, which is refused ([#8][plant]).
+- Sizing or checking a lifting plant ([#8][plant]). A building drain can take a pump discharge or
+  continuous inflow alone. Check the plant inlet separately to avoid counting appliances twice.
 - The choice of a filling, a roughness, a speed or a gradient. These come from the code that applies.
 
 [api]: ../README.md#building-drain--checkbuildingdrain

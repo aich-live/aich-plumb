@@ -200,9 +200,9 @@ test("a WC enters as a branch, where the table gives its least DN, and not in th
 
 test("refuses an empty drain, a wrong factor and a stack as the root", () => {
   assert.throws(() => check(drain("main", [])), /Empty terminal pipe/);
-  const plant = drain("plant", [], { pumpedLs: 2 });
-  assert.throws(() => check(plant), /lifting plant.*alone cannot be stated yet.*#8/);
-  assert.throws(() => check(drain("main", [flat("a"), plant])), /lifting plant.*alone cannot be stated yet.*#8/);
+  const empty = drain("empty", []);
+  assert.throws(() => check(empty), /Empty terminal pipe/);
+  assert.throws(() => check(drain("main", [flat("a"), empty])), /Empty terminal pipe/);
   assert.throws(() => checkBuildingDrain(drain("main", [flat("a")]), "I", 0.6), /Table 3/);
   assert.throws(() => check(drain("main", [flat("a")]), "V"), RangeError);
   assert.throws(() => check(flat("a")), /kind/);
@@ -213,4 +213,39 @@ test("published bores pass the outside diameter check, and some outside diameter
   for (const [dn, diameterMm] of [[80, 85.4], [100, 107.8], [250, 266.6], ...outside]) {
     assert.doesNotThrow(() => check(drain("main", [branch("sink", ["sink"], 50)], { dn, diameterMm })));
   }
+});
+
+test("a terminal drain can carry a pump, continuous flow or both with no appliances", () => {
+  for (const [pumpedLs, continuousLs] of [[2, 0], [0, 0.75], [1, 0.5]]) {
+    const plant = drain("plant", [], { pumpedLs, continuousLs });
+    const { rows: [row], stacks, pass } = check(plant);
+    assert.deepEqual([row.totalDu, row.qwwLs, row.flowLs], [0, 0, pumpedLs + continuousLs]);
+    assert.deepEqual([row.pumpedLs, row.continuousLs, stacks, pass], [pumpedLs, continuousLs, [], true]);
+    const { rows: [above, below] } = check(drain("main", [flat("a"), plant]));
+    assert.equal(above.flowLs, row.flowLs);
+    assert.deepEqual(below, only({ pumpedLs, continuousLs }));
+  }
+});
+
+test("independent sources accumulate once through intermediate drains without units", () => {
+  const a = drain("first", [], { continuousLs: 0.5 });
+  const b = drain("second", [], { pumpedLs: 2 });
+  const pipe = drain("outlet", [drain("join", [a, b])], { pumpedLs: 1 });
+  const { rows, governing, pass } = check(pipe);
+  assert.deepEqual(rows.map(r => r.flowLs), [0.5, 2, 2.5, 3.5]);
+  assert.ok(rows.every(r => r.qwwLs === 0 && r.totalDu === 0));
+  assert.deepEqual(governing.path, ["outlet"]);
+  assert.equal(pass, false);
+});
+
+test("a source without appliances still checks system, factor, flows and child kind", () => {
+  const pump = drain("pump", [], { pumpedLs: 1 });
+  assert.throws(() => check(pump, "V"), RangeError);
+  assert.throws(() => checkBuildingDrain(pump, "I", 0.6), /Table 3/);
+  for (const value of [undefined, NaN, Infinity, -1, "1"]) {
+    assert.throws(() => check({ ...pump, continuousLs: value }), /continuousLs/);
+    assert.throws(() => check({ ...pump, continuousLs: 1, pumpedLs: value }), /pumpedLs/);
+  }
+  const empty = { ...branch("branch", []), pumpedLs: 1 };
+  assert.throws(() => check(drain("main", [empty])), /Empty terminal pipe/);
 });
