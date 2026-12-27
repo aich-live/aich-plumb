@@ -2,7 +2,7 @@
 // Colebrook-White with four times the hydraulic radius in place of the bore.
 import acos from "@stdlib/math-base-special-acos";
 import log from "@stdlib/math-base-special-ln";
-import { gravity, positive, range } from "./hydraulics.js";
+import { gravity, positive, range } from "./flow.js";
 
 export interface DrainSection {
   /** Inside diameter. */

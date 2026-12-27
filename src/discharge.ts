@@ -1,6 +1,6 @@
 // Discharge units of appliances under EN 12056-2 Table 2.
 // Internal: shared by the branch, stack and building drain checks.
-import { positive } from "./hydraulics.js";
+import { positive } from "./pipe/flow.js";
 import { du, frequency, singleIII, systems, type Appliance, type System } from "./tables.js";
 
 export function isSupportedIII(f: Appliance): f is keyof typeof singleIII {

@@ -1,6 +1,6 @@
 // EN 806-3 Table 2, IPC Appendix E and UPC Table 610.3.
 // US fixture loads are separate-side and combined WSFU respectively.
-import { positive } from "./hydraulics.js";
+import { positive } from "./pipe/flow.js";
 import { enFlow } from "./curve.js";
 
 export const materials = {

@@ -1,6 +1,7 @@
 // Each circuit has one demand model and one water density.
 // Minimum pressure margin determines the hydraulically remote fixture.
-import { finite, gravity, headLoss, positive, range, type Pipe } from "./hydraulics.js";
+import { finite, gravity, positive, range } from "./pipe/flow.js";
+import { headLoss, type Pipe } from "./pipe/loss.js";
 import { demand, type Circuit, type Outlet } from "./loads.js";
 import { traverse, type Tree } from "./tree.js";
 
