@@ -2,6 +2,8 @@
 
 ## 0.3.0 (2026-12-27)
 
+- Browser bundles can import flow and velocity without the friction or part-full pipe solvers.
+  The public entry points and formulas of the existing functions are unchanged.
 - Added `checkBuildingDrain` for a drain that takes stacks, branches or other drains. It compares the flow, speed
   and gradient with a filling and limits that you state, and the DN with that of each pipe that enters.
 - Added `partFullFlow` for the capacity and speed of a drain at a stated filling.

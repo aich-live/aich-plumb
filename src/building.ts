@@ -2,10 +2,10 @@
 // No limit has a default. README names the sources for and against the formula.
 import { discharge, wasteFlow } from "./discharge.js";
 import { checkDrain, type Drain } from "./drain.js";
-import { positive } from "./hydraulics.js";
+import { positive } from "./pipe/flow.js";
 import {
   checkSection, fillingFor, flowAt, isTurbulent, roughnessError, type DrainSection,
-} from "./partfull.js";
+} from "./pipe/partfull.js";
 import type { Appliance, System } from "./tables.js";
 import { traverse, worst, type Tree } from "./tree.js";
 

@@ -1,7 +1,7 @@
 // Gravity drainage screening under EN 12056-2 clauses 6.2–6.5.
 // Direct branches represent the complete run from traps to a stack.
 import { discharge, isSupportedIII, wasteFlow } from "./discharge.js";
-import { lengthM, positive, velocity } from "./hydraulics.js";
+import { lengthM, positive, velocity } from "./pipe/flow.js";
 import { traverse, worst, type Tree } from "./tree.js";
 import {
   branches, limits, singleIII, stacks, branchAir, stackAir, type System, type Appliance, type Size,

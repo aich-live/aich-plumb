@@ -2,7 +2,7 @@
 // in the Northumbria paper linked in README. Coordinates are LU and L/s.
 import log from "@stdlib/math-base-special-ln";
 import pow from "@stdlib/math-base-special-pow";
-import { positive } from "./hydraulics.js";
+import { positive } from "./pipe/flow.js";
 
 export const enStarts = { 2: 0.2, 3: 0.3, 4: 0.4, 5: 0.5, 8: 0.8, 15: 1.5 } as const;
 export const enJoin = [300, 1.7] as const;
