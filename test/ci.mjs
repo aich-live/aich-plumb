@@ -20,3 +20,9 @@ test("CI runs the Node 22 gate with read-only access", () => {
   assert.match(gate, /actions\/setup-node@v\d+\s+with:\s+node-version: 22/);
   assert.match(gate, /run: npm ci\s+- run: npm test/);
 });
+
+test("the attribution notice names the package and its current version", () => {
+  const read = name => readFileSync(new URL("../" + name, import.meta.url), "utf8");
+  const { name, version } = JSON.parse(read("package.json"));
+  assert.equal(read("NOTICE").split(/\r?\n/, 1)[0], name + " " + version);
+});
