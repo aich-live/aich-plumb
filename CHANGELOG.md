@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1 (2026-12-27)
+
+- `checkBuildingDrain` accepts a terminal building drain with no appliances when a pump
+  or a continuous source supplies it. It adds the declared flows once downstream and assigns
+  no discharge units to them. An empty terminal with zero inflow is still rejected.
+- Check the inlet and outlet of a lifting plant separately. The receiving drain takes the
+  pump discharge. This calculation does not select a pump.
+
 ## 0.3.0 (2026-12-27)
 
 - Browser bundles can import flow and velocity without the friction or part-full pipe solvers.

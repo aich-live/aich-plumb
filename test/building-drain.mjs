@@ -249,3 +249,22 @@ test("a source without appliances still checks system, factor, flows and child k
   const empty = { ...branch("branch", []), pumpedLs: 1 };
   assert.throws(() => check(drain("main", [empty])), /Empty terminal pipe/);
 });
+
+test("diversity applies to appliances only when two stacks meet separate sources", () => {
+  const pump = drain("pump", [], { pumpedLs: 0.5 });
+  const cooling = drain("cooling", [], { continuousLs: 0.25 });
+  const a = drain("east", [flat("a"), pump]);
+  const b = drain("west", [cooling, flat("b")]);
+  const direct = drain("main", [flat("a"), flat("b")], { pumpedLs: 0.5, continuousLs: 0.25 });
+  const ref = check(direct).rows.at(-1);
+  for (const children of [[a, b], [b, a]]) {
+    const { rows, stacks } = check(drain("main", children));
+    const outlet = rows.at(-1);
+    assert.deepEqual(outlet, ref);
+    assert.equal(stacks.length, 2);
+    assert.equal(outlet.totalDu, 2 * only({}).totalDu);
+    assert.equal(outlet.qwwLs, k * Math.sqrt(outlet.totalDu));
+    assert.equal(outlet.flowLs, Math.max(outlet.qwwLs, 2) + 0.75);
+  }
+  assert.throws(() => check(drain("main", [a, pump])), /repeated pipe ID/);
+});
